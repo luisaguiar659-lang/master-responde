@@ -2,6 +2,8 @@ package com.masterresponde.app;
 
 import android.app.Notification;
 import android.content.Context;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
@@ -99,10 +101,23 @@ public final class StvPlusBackgroundAutomation {
     private void waitForCapturedText(){
         if(finished)return;
         String value=capturedCopyText==null?"":capturedCopyText.trim();
+        // Alguns painéis copiam diretamente para o clipboard nativo.
+        if(!isValidGeneratedTest(value)) value=readClipboardText();
         if(isValidGeneratedTest(value)){sendResult(value);return;}
-        if(++captureAttempts<18){handler.postDelayed(this::waitForCapturedText,300L);}
+        if(++captureAttempts<24){handler.postDelayed(this::waitForCapturedText,350L);}
         else extractResult();
     }
+    private String readClipboardText(){
+        try{
+            ClipboardManager manager=(ClipboardManager)context.getSystemService(Context.CLIPBOARD_SERVICE);
+            if(manager==null||!manager.hasPrimaryClip())return "";
+            ClipData clip=manager.getPrimaryClip();
+            if(clip==null||clip.getItemCount()==0)return "";
+            CharSequence text=clip.getItemAt(0).coerceToText(context);
+            return text==null?"":text.toString().trim();
+        }catch(Exception ignored){return "";}
+    }
+
     private void sendResult(String result){
         if(finished)return;
         if(!isValidGeneratedTest(result)){
@@ -123,7 +138,7 @@ public final class StvPlusBackgroundAutomation {
 
     private void extractResult(){
         if(finished||web==null)return;
-        String js="(function(){var a=Array.from(document.querySelectorAll('textarea,input,pre,code,[contenteditable=true]')).filter(e=>e.offsetWidth||e.offsetHeight||e.getClientRects().length).map(e=>e.value||e.innerText||e.textContent||'').map(x=>(x||'').trim()).filter(x=>x.length>10);return a.sort((x,y)=>y.length-x.length)[0]||'';})();";
+        String js="(function(){function valid(s){var t=(s||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase();return (t.indexOf('http://')>=0||t.indexOf('https://')>=0)&&(t.indexOf('usuario')>=0||t.indexOf('username')>=0||t.indexOf('user:')>=0||t.indexOf('login:')>=0)&&(t.indexOf('senha')>=0||t.indexOf('password')>=0||t.indexOf('pass:')>=0);}var a=Array.from(document.querySelectorAll('body *')).filter(e=>e.offsetWidth||e.offsetHeight||e.getClientRects().length).map(e=>(e.innerText||e.textContent||'').trim()).filter(x=>x.length>10&&valid(x));a.sort((x,y)=>x.length-y.length);if(a.length)return a[0];var b=Array.from(document.querySelectorAll('textarea,input,pre,code,[contenteditable=true]')).map(e=>(e.value||e.innerText||e.textContent||'').trim()).filter(valid);b.sort((x,y)=>x.length-y.length);return b[0]||'';})();";
         web.evaluateJavascript(js,v->{String result=decode(v).trim();if(isValidGeneratedTest(result))sendResult(result);else fail("O painel não disponibilizou um teste completo. Verifique a modalidade e tente novamente.");});
     }
 
