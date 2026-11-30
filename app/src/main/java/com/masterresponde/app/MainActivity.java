@@ -385,6 +385,7 @@ public class MainActivity extends Activity {
         drawerLink(modules, "Regras", "book", CYAN, () -> launchFromMenu(new Intent(this, RulesActivity.class)));
         drawerLink(modules, "Revendas", "people", CYAN, () -> launchFromMenu(new Intent(this, ResellersActivity.class)));
         drawerLink(modules, "Mensagens e Tempos", "msgtext", CYAN, () -> launchFromMenu(new Intent(this, MessageSettingsActivity.class)));
+        drawerLink(modules, "Assistente Offline", "robot", ORANGE, () -> launchFromMenu(new Intent(this, OfflineAssistantActivity.class)));
         drawerLink(modules, "Grupos", "people", CYAN, () -> launchFromMenu(new Intent(this, GroupsActivity.class)));
         drawerLink(modules, "Categorias", "layers", CYAN, () -> launchFromMenu(new Intent(this, CategoriesActivity.class)));
 
