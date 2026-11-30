@@ -172,7 +172,7 @@ public class WhatsAppReply {
 
         HANDLER.postDelayed(
                 () -> sendNow(
-                        appContext,
+                        context,
                         notification,
                         notificationKey,
                         message
