@@ -2688,7 +2688,7 @@ public class NotificationAccessService extends NotificationListenerService {
                         MessageSettings.DEFAULT_MASTERFLIX_QUEUED);
         WhatsAppReply.send(this, notification, waitMessage);
         prefs.edit().putString("last_test_status",
-                "Teste MASTERFLIX recebido e aguardando processamento na fila").apply();
+                "Teste MASTERFLIX recebido; execução independente iniciada").apply();
     }
 
     private boolean recoverPendingForCurrentNotification(
