@@ -87,10 +87,12 @@ public class WhatsAppReply {
         // Não existe fila, horário persistido ou intervalo entre respostas.
         recordDiagnostic(context, "RESPOSTA EM EXECUÇÃO: envio imediato, sem agendamento");
 
+        // Captura uma referência final para uso seguro dentro da lambda.
+        final Notification notificationToSend = notification;
         HANDLER.post(
                 () -> sendNow(
                         context,
-                        notification,
+                        notificationToSend,
                         notificationKey,
                         message
                 )
