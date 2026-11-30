@@ -309,7 +309,7 @@ public class MessageSettings {
     public static final String DEFAULT_STV_QUEUE_ERROR =
             "Não consegui registrar seu pedido STV+. Tente novamente em instantes.";
     public static final String DEFAULT_STV_QUEUED =
-            "Recebi seu pedido de teste STV+. Ele entrou na fila e será gerado assim que o painel estiver disponível.";
+            "Recebi seu pedido de teste STV+. A geração está começando agora, sem fila.";
     public static final String DEFAULT_TEST_COOLDOWN =
             "Você já solicitou um teste {MODULO} dentro do intervalo de {LIMITE} horas. Para solicitar outro, aguarde mais {TEMPO}.";
     public static final String DEFAULT_MASTERFLIX_QUEUE_ERROR =
