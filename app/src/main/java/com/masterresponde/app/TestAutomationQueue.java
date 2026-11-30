@@ -30,6 +30,7 @@ public final class TestAutomationQueue {
 
     private static final class Task {
         final Context context;
+        final Context replyContext;
         final Notification notification;
         final SharedPreferences prefs;
         final String requestKey;
@@ -37,6 +38,7 @@ public final class TestAutomationQueue {
 
         Task(Context c, Notification n, SharedPreferences p, String key) {
             context = c.getApplicationContext();
+            replyContext = c;
             notification = n;
             prefs = p;
             requestKey = key == null ? "" : key;
@@ -89,7 +91,7 @@ public final class TestAutomationQueue {
         }
         BackgroundRuntime.markTestPending(task.prefs, task.notification, task.requestKey);
         boolean started = MasterflixBackgroundAutomation.start(
-                task.context, task.notification, task.prefs);
+                task.replyContext, task.notification, task.prefs);
         if (!started) {
             TestTaskBridge.complete();
             BackgroundRuntime.clearTestPending(task.prefs);
@@ -119,7 +121,7 @@ public final class TestAutomationQueue {
             activeStvKey = task.requestKey;
         }
         boolean started = StvPlusBackgroundAutomation.start(
-                task.context, task.notification, task.prefs, task.stvMode);
+                task.replyContext, task.notification, task.prefs, task.stvMode);
         if (!started) {
             synchronized (LOCK) {
                 STV.addFirst(task);
