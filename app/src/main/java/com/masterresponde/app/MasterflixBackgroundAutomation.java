@@ -769,7 +769,6 @@ cleanup();
                     synchronized (LOCK) {
                         RUNNING.remove(this);
                     }
-                    TestAutomationQueue.onMasterflixFinished();
                 }
         );
     }
