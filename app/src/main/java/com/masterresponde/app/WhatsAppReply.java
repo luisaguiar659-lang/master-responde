@@ -226,19 +226,27 @@ public class WhatsAppReply {
             String notificationKey,
             String message
     ) {
-        // A notificação pode ser atualizada pelo WhatsApp durante o atraso configurado.
-        // Recarregamos a ação de resposta imediatamente antes de executar o PendingIntent.
-        if (context instanceof NotificationAccessService
-                && notificationKey != null
-                && !notificationKey.trim().isEmpty()) {
-            Notification latest = ((NotificationAccessService) context)
-                    .getActiveWhatsAppNotificationForReply(notificationKey);
-            if (latest == null) {
-                recordDiagnostic(context, "FALHA NO ENVIO: notificação ativa da conversa não encontrada; envio cancelado para evitar usar ação antiga");
-                return false;
+        // O WhatsApp pode atualizar ou remover a notificação durante o atraso.
+        // Preferimos sempre uma ação ativa e recente, mas tentamos a ação original
+        // como fallback: o Android confirmará se o PendingIntent ainda é utilizável.
+        if (context instanceof NotificationAccessService) {
+            NotificationAccessService service = (NotificationAccessService) context;
+            Notification latest = null;
+
+            if (notificationKey != null && !notificationKey.trim().isEmpty()) {
+                latest = service.getActiveWhatsAppNotificationForReply(notificationKey);
             }
-            notification = latest;
-            recordDiagnostic(context, "ENVIO: notificação ativa atualizada antes de executar a resposta");
+
+            if (latest == null) {
+                latest = service.getActiveWhatsAppNotificationForReply(notification);
+            }
+
+            if (latest != null) {
+                notification = latest;
+                recordDiagnostic(context, "ENVIO: ação da notificação ativa atualizada antes da resposta");
+            } else {
+                recordDiagnostic(context, "AVISO NO ENVIO: notificação ativa não localizada; tentando ação original");
+            }
         }
         Notification.Action[] actions = notification == null ? null : notification.actions;
 
