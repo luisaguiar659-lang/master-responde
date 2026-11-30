@@ -77,29 +77,10 @@ public class WhatsAppReply {
                         Context.MODE_PRIVATE
                 );
 
-        long replyDelay =
-                MessageSettings.getMilliseconds(
-                        prefs,
-                        MessageSettings.KEY_REPLY_DELAY_SECONDS,
-                        MessageSettings.DEFAULT_REPLY_DELAY_SECONDS
-                );
-
-        long minimumInterval =
-                MessageSettings.getMilliseconds(
-                        prefs,
-                        MessageSettings.KEY_MIN_REPLY_INTERVAL_SECONDS,
-                        MessageSettings.DEFAULT_MIN_REPLY_INTERVAL_SECONDS
-                );
-
         String conversationKey =
                 conversationKey(
                         notification
                 );
-
-        long now =
-                System.currentTimeMillis();
-
-        long scheduledAt;
 
         String queueKey =
                 "reply_queue_"
@@ -107,77 +88,23 @@ public class WhatsAppReply {
                         conversationKey
                 );
 
+        // Respostas automáticas privadas não devem ficar presas a horários
+        // persistidos de execuções anteriores. Remove qualquer fila antiga e
+        // entrega a resposta ao Handler imediatamente.
         synchronized (LOCK) {
-            Long memoryLast =
-                    LAST_SCHEDULED.get(
-                            conversationKey
-                    );
-
-            long persistentLast =
-                    prefs.getLong(
-                            queueKey,
-                            0L
-                    );
-
-            long last =
-                    persistentLast;
-
-            if (memoryLast != null
-                    && memoryLast > last) {
-                last =
-                        memoryLast;
-            }
-
-            long earliest =
-                    now + replyDelay;
-
-            if (last > 0L) {
-                earliest =
-                        Math.max(
-                                earliest,
-                                last + minimumInterval
-                        );
-            }
-
-            scheduledAt =
-                    earliest;
-
-            LAST_SCHEDULED.put(
-                    conversationKey,
-                    scheduledAt
-            );
-
-            prefs.edit()
-                    .putLong(
-                            queueKey,
-                            scheduledAt
-                    )
-                    .apply();
-
-            if (LAST_SCHEDULED.size() > 300) {
-                LAST_SCHEDULED.clear();
-
-                LAST_SCHEDULED.put(
-                        conversationKey,
-                        scheduledAt
-                );
-            }
+            LAST_SCHEDULED.remove(conversationKey);
+            prefs.edit().remove(queueKey).apply();
         }
 
-        long delay =
-                Math.max(
-                        0L,
-                        scheduledAt - now
-                );
+        recordDiagnostic(context, "RESPOSTA EM EXECUÇÃO: envio imediato; fila de atraso removida");
 
-        HANDLER.postDelayed(
+        HANDLER.post(
                 () -> sendNow(
                         context,
                         notification,
                         notificationKey,
                         message
-                ),
-                delay
+                )
         );
 
         return true;
@@ -207,6 +134,19 @@ public class WhatsAppReply {
             }
         }
         return info;
+    }
+
+    private static void recordFinalEvent(
+            Context context,
+            String type,
+            String description,
+            String result
+    ) {
+        if (!(context instanceof NotificationAccessService)) return;
+        try {
+            EventLog.add(context, type, "WhatsApp Business", description, result);
+        } catch (Exception ignored) {
+        }
     }
 
     private static void recordDiagnostic(Context context, String value) {
@@ -298,19 +238,28 @@ public class WhatsAppReply {
                         action.actionIntent.send(context, 0, intent);
                         ConversationStore.recordOutgoing(context, notification, message);
                         recordDiagnostic(context, "ENVIO ACEITO pelo Android: PendingIntent executado");
+                        recordFinalEvent(context, "RESPOSTA ENVIADA",
+                                "PendingIntent executado pelo Android",
+                                "ACEITO PELO ANDROID; entrega ao destinatário ainda depende do WhatsApp");
                     } catch (PendingIntent.CanceledException e) {
                         forgetSent(context, notification);
                         recordDiagnostic(context, "FALHA NO ENVIO: PendingIntent cancelado antes da execução");
+                        recordFinalEvent(context, "FALHA NO ENVIO",
+                                "PendingIntent cancelado antes da execução", "FALHA");
                         return false;
                     } catch (SecurityException e) {
                         forgetSent(context, notification);
                         recordDiagnostic(context, "FALHA NO ENVIO: bloqueio de segurança ao executar PendingIntent");
+                        recordFinalEvent(context, "FALHA NO ENVIO",
+                                "Bloqueio de segurança ao executar PendingIntent", "FALHA");
                         return false;
                     }
                     return true;
                 } catch (Exception e) {
                     forgetSent(context, notification);
                     recordDiagnostic(context, "FALHA NO ENVIO: exceção " + e.getClass().getSimpleName());
+                    recordFinalEvent(context, "FALHA NO ENVIO",
+                            "Exceção " + e.getClass().getSimpleName(), "FALHA");
                     return false;
                 }
             }
