@@ -2771,19 +2771,6 @@ public class NotificationAccessService extends NotificationListenerService {
                     notification,
                     locator
             )) {
-                String requestKey =
-                        prefs.getString(
-                                BackgroundRuntime.KEY_TEST_REQUEST_KEY,
-                                "recovered-test"
-                        );
-
-                if (!TestTaskBridge.hasPending()) {
-                    TestTaskBridge.begin(
-                            notification,
-                            requestKey
-                    );
-                }
-
                 boolean started =
                         MasterflixBackgroundAutomation.start(
                                 this,
@@ -2920,19 +2907,6 @@ public class NotificationAccessService extends NotificationListenerService {
 
         if (notification == null) {
             return false;
-        }
-
-        String requestKey =
-                prefs.getString(
-                        BackgroundRuntime.KEY_TEST_REQUEST_KEY,
-                        "recovered-test"
-                );
-
-        if (!TestTaskBridge.hasPending()) {
-            TestTaskBridge.begin(
-                    notification,
-                    requestKey
-            );
         }
 
         boolean started =
