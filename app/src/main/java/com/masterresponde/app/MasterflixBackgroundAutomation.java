@@ -2,8 +2,6 @@ package com.masterresponde.app;
 
 import android.app.Notification;
 import android.content.Context;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
@@ -17,6 +15,8 @@ import org.json.JSONObject;
 
 import java.text.Normalizer;
 import java.util.Locale;
+import java.util.HashSet;
+import java.util.Set;
 
 public class MasterflixBackgroundAutomation {
 
@@ -26,7 +26,7 @@ public class MasterflixBackgroundAutomation {
     private static final Object LOCK =
             new Object();
 
-    private static MasterflixBackgroundAutomation current;
+    private static final Set<MasterflixBackgroundAutomation> RUNNING = new HashSet<>();
 
     private final Context context;
     private final Context replyContext;
@@ -63,7 +63,7 @@ public class MasterflixBackgroundAutomation {
 
     public static boolean isRunning() {
         synchronized (LOCK) {
-            return current != null && !current.finished;
+            return !RUNNING.isEmpty();
         }
     }
 
@@ -73,22 +73,10 @@ public class MasterflixBackgroundAutomation {
             SharedPreferences prefs
     ) {
         synchronized (LOCK) {
-            if (current != null
-                    && !current.finished) {
-                return false;
-            }
-
-            current =
-                    new MasterflixBackgroundAutomation(
-                            context,
-                            notification,
-                            prefs
-                    );
-
-            current.handler.post(
-                    current::createAndStart
-            );
-
+            if (context == null || notification == null || prefs == null) return false;
+            MasterflixBackgroundAutomation task = new MasterflixBackgroundAutomation(context, notification, prefs);
+            RUNNING.add(task);
+            task.handler.post(task::createAndStart);
             return true;
         }
     }
@@ -606,8 +594,6 @@ public class MasterflixBackgroundAutomation {
 
         // Alguns painéis escrevem no clipboard nativo sem chamar
         // navigator.clipboard.writeText dentro do WebView.
-        if (value.isEmpty()) value = readClipboardText();
-
         if (isValidGeneratedTest(value)) {
             success(value);
             return;
@@ -619,22 +605,6 @@ public class MasterflixBackgroundAutomation {
             handler.postDelayed(this::waitForCapturedText, 350L);
         } else {
             extractDetailsFromDom();
-        }
-    }
-
-    private String readClipboardText() {
-        try {
-            ClipboardManager manager = (ClipboardManager)
-                    context.getSystemService(Context.CLIPBOARD_SERVICE);
-            if (manager == null || !manager.hasPrimaryClip()) return "";
-
-            ClipData clip = manager.getPrimaryClip();
-            if (clip == null || clip.getItemCount() == 0) return "";
-
-            CharSequence text = clip.getItemAt(0).coerceToText(context);
-            return text == null ? "" : text.toString().trim();
-        } catch (Exception ignored) {
-            return "";
         }
     }
 
@@ -737,14 +707,7 @@ public class MasterflixBackgroundAutomation {
                 )
                 .apply();
 
-        TestTaskBridge.complete();
-
-        // Finaliza também o pending persistido. Sem isso, o
-        // NotificationAccessService entende que o teste ainda está pendente
-        // e reinicia o motor após o cleanup, gerando testes em sequência.
-        BackgroundRuntime.clearTestPending(prefs);
-
-        cleanup();
+cleanup();
     }
 
     private void fail(
@@ -778,14 +741,7 @@ public class MasterflixBackgroundAutomation {
                 MessageSettings.DEFAULT_MASTERFLIX_BACKGROUND_FAIL
         );
 
-        TestTaskBridge.complete();
-
-        // Finaliza também o pending persistido. Sem isso, o
-        // NotificationAccessService entende que o teste ainda está pendente
-        // e reinicia o motor após o cleanup, gerando testes em sequência.
-        BackgroundRuntime.clearTestPending(prefs);
-
-        cleanup();
+cleanup();
     }
 
     private void cleanup() {
@@ -811,9 +767,7 @@ public class MasterflixBackgroundAutomation {
                     }
 
                     synchronized (LOCK) {
-                        if (current == this) {
-                            current = null;
-                        }
+                        RUNNING.remove(this);
                     }
                     TestAutomationQueue.onMasterflixFinished();
                 }
