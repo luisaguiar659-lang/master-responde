@@ -28,6 +28,11 @@ public class OfflineAssistantActivity extends Activity {
     private static final int CYAN = Color.rgb(0, 220, 255);
     private SharedPreferences prefs;
     private CheckBox enabled;
+    private EditText businessName;
+    private EditText businessAddress;
+    private EditText businessHours;
+    private EditText businessPayments;
+    private EditText businessDelivery;
     private LinearLayout rulesContainer;
     private final List<JSONObject> rules = new ArrayList<>();
 
@@ -84,6 +89,22 @@ public class OfflineAssistantActivity extends Activity {
         toggleCard.addView(enabled);
         toggleCard.addView(text("Quando desativado, as regras deste módulo não respondem mensagens. Os outros módulos continuam funcionando normalmente.", 11, Color.LTGRAY, false));
         body.addView(toggleCard);
+        gap(body, 14);
+
+        LinearLayout businessCard = card();
+        businessCard.addView(text("INFORMAÇÕES DA EMPRESA", 14, ORANGE, true));
+        businessCard.addView(text("Preencha os dados verdadeiros do negócio. Eles podem ser usados nas respostas personalizadas com os campos indicados abaixo.", 11, Color.LTGRAY, false));
+        businessName = businessField("Nome da empresa", "offline_business_name");
+        businessAddress = businessField("Endereço", "offline_business_address");
+        businessHours = businessField("Horário de atendimento", "offline_business_hours");
+        businessPayments = businessField("Formas de pagamento", "offline_business_payments");
+        businessDelivery = businessField("Entrega e frete", "offline_business_delivery");
+        businessCard.addView(businessName);
+        businessCard.addView(businessAddress);
+        businessCard.addView(businessHours);
+        businessCard.addView(businessPayments);
+        businessCard.addView(businessDelivery);
+        body.addView(businessCard);
         gap(body, 14);
 
         TextView section = text("MINHAS RESPOSTAS", 14, CYAN, true);
@@ -197,8 +218,21 @@ public class OfflineAssistantActivity extends Activity {
         prefs.edit()
                 .putBoolean("offline_assistant_enabled", enabled.isChecked())
                 .putString("offline_assistant_rules", array.toString())
+                .putString("offline_business_name", businessName.getText().toString().trim())
+                .putString("offline_business_address", businessAddress.getText().toString().trim())
+                .putString("offline_business_hours", businessHours.getText().toString().trim())
+                .putString("offline_business_payments", businessPayments.getText().toString().trim())
+                .putString("offline_business_delivery", businessDelivery.getText().toString().trim())
                 .apply();
         Toast.makeText(this, "Assistente offline salvo.", Toast.LENGTH_SHORT).show();
+    }
+
+    private EditText businessField(String hint, String key) {
+        EditText e = field(hint, prefs.getString(key, ""), false);
+        e.setHint(hint);
+        e.setSingleLine(true);
+        e.setPadding(dp(10), dp(4), dp(10), dp(4));
+        return e;
     }
 
     private EditText field(String hint, String value, boolean multiline) {
