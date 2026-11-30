@@ -1574,16 +1574,12 @@ public class NotificationAccessService extends NotificationListenerService {
         SharedPreferences stvPrefs =
                 getSharedPreferences("master_responde_stv", MODE_PRIVATE);
 
-        if (handlePendingStvResellerFlow(
-                notification,
-                resellerContactKey,
-                incoming,
-                stvPrefs
-        )) {
-            return;
-        }
-
+        // Processa comandos e regras explícitos ANTES de retomar fluxos de
+        // revenda pendentes. Um estado WAITING_EMAIL/SEARCHING antigo não pode
+        // engolir os gatilhos válidos "1", "2", "3", "4" nem regras privadas.
         if (isNewStvResellerRequest(incoming)) {
+            EventLog.add(this, "GATILHO IDENTIFICADO", "Revenda STV+",
+                    "Comando de nova revenda STV+ reconhecido", "PROCESSANDO");
             beginNewStvResellerFlow(
                     notification,
                     resellerContactKey,
@@ -1592,16 +1588,9 @@ public class NotificationAccessService extends NotificationListenerService {
             return;
         }
 
-        if (handlePendingResellerFlow(
-                notification,
-                resellerContactKey,
-                incoming,
-                prefs
-        )) {
-            return;
-        }
-
         if (isNewResellerRequest(incoming)) {
+            EventLog.add(this, "GATILHO IDENTIFICADO", "Revenda",
+                    "Comando de nova revenda reconhecido", "PROCESSANDO");
             beginNewResellerFlow(
                     notification,
                     resellerContactKey,
@@ -1611,11 +1600,15 @@ public class NotificationAccessService extends NotificationListenerService {
         }
 
         if (isStvPlusTestRequest(incoming)) {
+            EventLog.add(this, "GATILHO IDENTIFICADO", "STV+",
+                    "Comando para gerar teste STV+ reconhecido", "PROCESSANDO");
             startStvPlusTest(notification, incoming, prefs);
             return;
         }
 
         if (isTestRequest(incoming)) {
+            EventLog.add(this, "GATILHO IDENTIFICADO", "MasterFlix",
+                    "Comando para gerar teste MasterFlix reconhecido", "PROCESSANDO");
             startMasterflixTest(
                     notification,
                     notificationKey,
@@ -1625,6 +1618,7 @@ public class NotificationAccessService extends NotificationListenerService {
             return;
         }
 
+        boolean matchedPrivateRule = false;
         try {
             JSONArray rules = new JSONArray(
                     prefs.getString("text_rules", "[]")
@@ -1651,9 +1645,7 @@ public class NotificationAccessService extends NotificationListenerService {
                 String ruleId = rule.optString("id", String.valueOf(i));
                 String categoryId = rule.optString("category_id", "");
 
-                // v1.13.1: categorias de MÍDIAS são exclusivas do menu @infor
-                // em grupos. Regras privadas antigas com categoria ficam
-                // ignoradas e não enviam nada.
+                // Categorias de mídia continuam reservadas ao menu de grupos.
                 if (!categoryId.isEmpty()) {
                     continue;
                 }
@@ -1661,6 +1653,8 @@ public class NotificationAccessService extends NotificationListenerService {
                 String response = rule.optString("reply", "").trim();
 
                 if (!response.isEmpty()) {
+                    EventLog.add(this, "GATILHO IDENTIFICADO", "Regras e respostas",
+                            "Regra privada ativa reconhecida", "PROCESSANDO");
                     sendSingleWithProtection(
                             notification,
                             notificationKey,
@@ -1670,10 +1664,36 @@ public class NotificationAccessService extends NotificationListenerService {
                     );
                 }
 
-                return;
+                matchedPrivateRule = true;
+                break;
             }
 
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            EventLog.add(this, "FALHA NO PROCESSAMENTO", "Regras e respostas",
+                    "Não foi possível ler as regras privadas", "ERRO");
+            return;
+        }
+
+        if (matchedPrivateRule) return;
+
+        // Só depois de não encontrar um gatilho explícito, a mensagem pode
+        // ser consumida como e-mail ou continuação de um cadastro pendente.
+        if (handlePendingStvResellerFlow(
+                notification,
+                resellerContactKey,
+                incoming,
+                stvPrefs
+        )) {
+            return;
+        }
+
+        if (handlePendingResellerFlow(
+                notification,
+                resellerContactKey,
+                incoming,
+                prefs
+        )) {
+            return;
         }
     }
 
