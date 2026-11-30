@@ -3454,17 +3454,17 @@ public class NotificationAccessService extends NotificationListenerService {
 
         EventLog.add(
                 this,
-                sent ? "RESPOSTA ENVIADA" : "FALHA",
+                sent ? "RESPOSTA AGENDADA" : "FALHA",
                 ruleKey != null && ruleKey.toLowerCase(Locale.ROOT).contains("stv")
                         ? "STV+"
                         : "Regras e respostas",
                 "Resposta automática processada",
-                sent ? "ENVIADA" : "ENVIO NÃO DISPONÍVEL"
+                sent ? "AGENDADA; aguardando confirmação do WhatsApp" : "ENVIO NÃO DISPONÍVEL"
         );
 
         updateStatus(
                 sent
-                        ? "Última autoresposta: enviada"
+                        ? "Última autoresposta: agendada; aguardando confirmação do WhatsApp"
                         : "Última autoresposta: não disponível"
         );
     }
