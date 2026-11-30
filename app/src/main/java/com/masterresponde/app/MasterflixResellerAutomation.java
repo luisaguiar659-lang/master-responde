@@ -133,13 +133,7 @@ public class MasterflixResellerAutomation {
                 return false;
             }
 
-            if (!MasterflixAutomationGate.tryAcquire(
-                    "reseller"
-            )) {
-                return false;
-            }
-
-            try {
+try {
                 current =
                         new MasterflixResellerAutomation(
                                 context,
@@ -157,11 +151,7 @@ public class MasterflixResellerAutomation {
                 return true;
 
             } catch (Throwable e) {
-                MasterflixAutomationGate.release(
-                        "reseller"
-                );
-
-                current =
+current =
                         null;
 
                 return false;
@@ -1806,11 +1796,7 @@ public class MasterflixResellerAutomation {
                     } catch (Exception ignored) {
                     }
 
-                    MasterflixAutomationGate.release(
-                            "reseller"
-                    );
-
-                    synchronized (LOCK) {
+synchronized (LOCK) {
                         if (current == this) {
                             current =
                                     null;
