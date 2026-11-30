@@ -50,10 +50,34 @@ public class WhatsAppReply {
             return false;
         }
 
+        // Atualiza a notificação ANTES de validar RemoteInput. O objeto recebido
+        // no callback pode já estar sem ações, enquanto a notificação ativa da
+        // mesma conversa contém uma ação de resposta mais recente.
+        if (context instanceof NotificationAccessService) {
+            NotificationAccessService service = (NotificationAccessService) context;
+            Notification latest = null;
+            if (notificationKey != null && !notificationKey.trim().isEmpty()) {
+                latest = service.getActiveWhatsAppNotificationForReply(notificationKey);
+            }
+            if (latest == null) {
+                latest = service.getActiveWhatsAppNotificationForReply(notification);
+            }
+            if (latest != null) {
+                ReplyActionInfo latestInfo = inspectReplyActions(latest);
+                if (latestInfo.freeFormInputs > 0) {
+                    notification = latest;
+                    recordDiagnostic(context, "NOTIFICAÇÃO ATUALIZADA: RemoteInput ativo recuperado antes da validação");
+                }
+            }
+        }
+
         ReplyActionInfo actionInfo = inspectReplyActions(notification);
         if (actionInfo.freeFormInputs == 0) {
-            recordDiagnostic(context, "FALHA: sem RemoteInput de texto livre; ações="
-                    + actionInfo.actions + ", RemoteInputs=" + actionInfo.remoteInputs);
+            recordDiagnostic(context, "FALHA: nenhuma notificação ativa com RemoteInput de texto livre; ações="
+                    + actionInfo.actions + ", RemoteInputs=" + actionInfo.remoteInputs
+                    + ". O WhatsApp pode estar sem notificação de resposta ativa.");
+            recordFinalEvent(context, "FALHA NO ENVIO",
+                    "Nenhuma notificação ativa com ação de resposta (RemoteInput)", "FALHA");
             return false;
         }
         recordDiagnostic(context, "RESPOSTA PRONTA PARA ENVIO IMEDIATO: ação=" + actionInfo.actions
