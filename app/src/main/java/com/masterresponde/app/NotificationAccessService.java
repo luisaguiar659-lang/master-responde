@@ -3122,6 +3122,26 @@ public class NotificationAccessService extends NotificationListenerService {
         return started;
     }
 
+    /** Retorna a versão mais recente da notificação ativa da conversa. */
+    public Notification getActiveWhatsAppNotificationForReply(String notificationKey) {
+        if (notificationKey == null || notificationKey.trim().isEmpty()) return null;
+        try {
+            StatusBarNotification[] active = getActiveNotifications();
+            if (active == null) return null;
+            for (StatusBarNotification sbn : active) {
+                if (sbn == null
+                        || !WHATSAPP_BUSINESS.equals(sbn.getPackageName())
+                        || !notificationKey.equals(sbn.getKey())) {
+                    continue;
+                }
+                return sbn.getNotification();
+            }
+        } catch (Throwable ignored) {
+            // O envio registrará uma falha clara se não for possível atualizar a notificação.
+        }
+        return null;
+    }
+
     private Notification findActiveWhatsAppNotification(
             String locator
     ) {
@@ -3430,7 +3450,7 @@ public class NotificationAccessService extends NotificationListenerService {
 
         if (!reserveFingerprint(fingerprint)) return;
 
-        boolean sent = reply(notification, message);
+        boolean sent = reply(notification, notificationKey, message);
 
         EventLog.add(
                 this,
@@ -3592,11 +3612,15 @@ public class NotificationAccessService extends NotificationListenerService {
             Notification notification,
             String message
     ) {
-        return WhatsAppReply.send(
-                this,
-                notification,
-                message
-        );
+        return WhatsAppReply.send(this, notification, message);
+    }
+
+    private boolean reply(
+            Notification notification,
+            String notificationKey,
+            String message
+    ) {
+        return WhatsAppReply.send(this, notification, message, notificationKey);
     }
 
     private String normalize(String value) {
