@@ -301,30 +301,123 @@ public class MasterflixBackgroundAutomation {
     }
 
     private void findAndClickProduct() {
-        if (finished || webView == null) return;
+        if (finished
+                || webView == null) {
+            return;
+        }
 
         productAttempts++;
-        updateStatus("Teste: procurando a modalidade configurada no MASTERFLIX");
 
-        // Reutiliza o mesmo seletor do fluxo manual do MasterflixActivity.
-        // Assim, o teste escolhido respeita a configuração "Teste preferido".
-        String script = SigmaTestSelector.buildClickScript(context);
-        webView.evaluateJavascript(script, value -> {
-            String result = decodeJavascriptString(value);
-            if ("clicked".equals(result)) {
-                updateStatus("Teste: modalidade localizada; aguardando geração");
-                capturedCopyText = "";
-                installCopyHook();
-                handler.postDelayed(this::findAndClickCopy, 900L);
-                return;
-            }
+        String wanted =
+                JSONObject.quote(
+                        TEST_PRODUCT
+                );
 
-            if (productAttempts < 35) {
-                handler.postDelayed(this::findAndClickProduct, 650L);
-            } else {
-                fail("Não consegui acionar a modalidade de teste configurada no painel MASTERFLIX.");
-            }
-        });
+        String script =
+                "(function(){" +
+                        "function n(v){" +
+                        "return (v||'').replace(/\\s+/g,' ').trim().toUpperCase();" +
+                        "}" +
+                        "var target=n(" + wanted + ");" +
+                        "var all=document.querySelectorAll('body *');" +
+                        "var best=null;" +
+                        "var bestLen=999999;" +
+
+                        "for(var i=0;i<all.length;i++){" +
+                        "var el=all[i];" +
+                        "var text=n(el.innerText||el.textContent);" +
+
+                        "if(text.indexOf(target)!==-1" +
+                        "&&text.length<bestLen){" +
+                        "best=el;" +
+                        "bestLen=text.length;" +
+                        "}" +
+                        "}" +
+
+                        "if(!best){" +
+                        "scrollAll();" +
+                        "return 'not_found';" +
+                        "}" +
+
+                        "try{" +
+                        "best.scrollIntoView({behavior:'auto',block:'center'});" +
+                        "}catch(e){}" +
+
+                        "var clickable=best.closest(" +
+                        "'button,a,[role=button],[tabindex],li'" +
+                        ")||best;" +
+
+                        "try{" +
+                        "clickable.click();" +
+                        "return 'clicked';" +
+                        "}catch(e){" +
+                        "try{" +
+                        "best.dispatchEvent(new MouseEvent(" +
+                        "'click',{bubbles:true,cancelable:true,view:window}" +
+                        "));" +
+                        "return 'clicked';" +
+                        "}catch(e2){" +
+                        "return 'error';" +
+                        "}" +
+                        "}" +
+
+                        "function scrollAll(){" +
+                        "try{window.scrollBy(0,700);}catch(e){}" +
+                        "var nodes=document.querySelectorAll('body *');" +
+                        "for(var j=0;j<nodes.length;j++){" +
+                        "var x=nodes[j];" +
+                        "try{" +
+                        "if(x.scrollHeight>x.clientHeight+40){" +
+                        "x.scrollTop=Math.min(" +
+                        "x.scrollHeight," +
+                        "x.scrollTop+Math.max(400,x.clientHeight*0.8)" +
+                        ");" +
+                        "}" +
+                        "}catch(e){}" +
+                        "}" +
+                        "}" +
+                        "})();";
+
+        webView.evaluateJavascript(
+                script,
+                value -> {
+                    String result =
+                            decodeJavascriptString(
+                                    value
+                            );
+
+                    if ("clicked".equals(result)) {
+                        updateStatus(
+                                "Teste: produto localizado e acionado"
+                        );
+
+                        installCopyHook();
+
+                        handler.postDelayed(
+                                this::findAndClickCopy,
+                                900L
+                        );
+
+                        return;
+                    }
+
+                    if (productAttempts < 35) {
+                        updateStatus(
+                                "Teste: procurando produto no MASTERFLIX"
+                        );
+
+                        handler.postDelayed(
+                                this::findAndClickProduct,
+                                550L
+                        );
+
+                    } else {
+                        fail(
+                                "Não encontrei MASTERFLIX TESTE COMPLETO 1H no painel."
+                        );
+                    }
+                }
+        );
     }
 
     private void installCopyHook() {
@@ -395,75 +488,112 @@ public class MasterflixBackgroundAutomation {
     }
 
     private void findAndClickCopy() {
-        if (finished || webView == null) return;
+        if (finished
+                || webView == null) {
+            return;
+        }
 
         copyAttempts++;
+
         installCopyHook();
 
         String script =
                 "(function(){" +
-                "function n(v){return (v||'').replace(/\\s+/g,' ').trim().toUpperCase();}" +
-                "var all=document.querySelectorAll('body *');var best=null;var bestLen=999999;" +
-                "for(var i=0;i<all.length;i++){" +
-                "var el=all[i];var text=n(el.innerText||el.textContent);" +
-                "if((el.offsetWidth||el.offsetHeight||el.getClientRects().length)" +
-                "&&(text==='COPIAR'||text==='COPIAR E FECHAR')&&text.length<bestLen){" +
-                "best=el;bestLen=text.length;}" +
-                "}" +
-                "if(best){" +
-                "try{best.scrollIntoView({behavior:'auto',block:'center',inline:'nearest'});}catch(e){}" +
-                "var clickable=best.closest('button,a,[role=button],[tabindex]')||best;" +
-                "return 'found';" +
-                "}" +
-                "var nodes=document.querySelectorAll('body *');" +
-                "for(var j=0;j<nodes.length;j++){var x=nodes[j];try{" +
-                "var st=getComputedStyle(x);var oy=st.overflowY;" +
-                "if(x.scrollHeight>x.clientHeight+40&&(oy==='auto'||oy==='scroll'||oy==='overlay')){" +
-                "x.scrollTop=Math.min(x.scrollHeight,x.scrollTop+Math.max(350,Math.floor(x.clientHeight*0.8)));}" +
-                "}catch(e){}}" +
-                "try{window.scrollBy(0,Math.max(500,window.innerHeight*0.8));}catch(e){}" +
-                "return 'scrolled';})();";
+                        "function n(v){" +
+                        "return (v||'').replace(/\\s+/g,' ').trim().toUpperCase();" +
+                        "}" +
 
-        webView.evaluateJavascript(script, value -> {
-            String result = decodeJavascriptString(value);
-            if ("found".equals(result)) {
-                String clickScript =
-                        "(function(){" +
-                        "function n(v){return (v||'').replace(/\\s+/g,' ').trim().toUpperCase();}" +
-                        "var all=document.querySelectorAll('body *');var best=null;var bestLen=999999;" +
-                        "for(var i=0;i<all.length;i++){var el=all[i];var t=n(el.innerText||el.textContent);" +
-                        "if((el.offsetWidth||el.offsetHeight||el.getClientRects().length)" +
-                        "&&(t==='COPIAR'||t==='COPIAR E FECHAR')&&t.length<bestLen){best=el;bestLen=t.length;}}" +
-                        "if(!best)return 'not_found';" +
-                        "try{best.scrollIntoView({behavior:'auto',block:'center'});}catch(e){}" +
-                        "var target=best.closest('button,a,[role=button],[tabindex]')||best;" +
-                        "try{target.click();return 'clicked';}catch(e){" +
-                        "try{best.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window}));return 'clicked';}" +
-                        "catch(e2){return 'error';}}" +
+                        "var all=document.querySelectorAll('body *');" +
+                        "var copy=null;" +
+
+                        "for(var i=0;i<all.length;i++){" +
+                        "var el=all[i];" +
+                        "if(n(el.innerText||el.textContent)==='COPIAR'){" +
+                        "copy=el;" +
+                        "break;" +
+                        "}" +
+                        "}" +
+
+                        "if(copy){" +
+                        "try{" +
+                        "copy.scrollIntoView({behavior:'auto',block:'center'});" +
+                        "}catch(e){}" +
+
+                        "var clickable=copy.closest(" +
+                        "'button,a,[role=button],[tabindex]'" +
+                        ")||copy;" +
+
+                        "try{" +
+                        "clickable.click();" +
+                        "return 'clicked';" +
+                        "}catch(e){" +
+                        "try{" +
+                        "copy.dispatchEvent(new MouseEvent(" +
+                        "'click',{bubbles:true,cancelable:true,view:window}" +
+                        "));" +
+                        "return 'clicked';" +
+                        "}catch(e2){" +
+                        "return 'error';" +
+                        "}" +
+                        "}" +
+                        "}" +
+
+                        // Mesmo sem janela visível, força todos os
+                        // contêineres roláveis para baixo.
+                        "try{window.scrollBy(0,700);}catch(e){}" +
+                        "var nodes=document.querySelectorAll('body *');" +
+
+                        "for(var j=0;j<nodes.length;j++){" +
+                        "var x=nodes[j];" +
+                        "try{" +
+                        "if(x.scrollHeight>x.clientHeight+40){" +
+                        "var step=Math.max(400,Math.floor(x.clientHeight*0.85));" +
+                        "x.scrollTop=Math.min(x.scrollHeight,x.scrollTop+step);" +
+                        "}" +
+                        "}catch(e){}" +
+                        "}" +
+
+                        "return 'scrolled';" +
                         "})();";
-                capturedCopyText = "";
-                webView.evaluateJavascript(clickScript, clickValue -> {
-                    String clickResult = decodeJavascriptString(clickValue);
-                    if ("clicked".equals(clickResult)) {
-                        updateStatus("Teste: COPIAR acionado; capturando dados do teste");
+
+        webView.evaluateJavascript(
+                script,
+                value -> {
+                    String result =
+                            decodeJavascriptString(
+                                    value
+                            );
+
+                    if ("clicked".equals(result)) {
+                        updateStatus(
+                                "Teste: COPIAR acionado em segundo plano"
+                        );
+
                         captureAttempts = 0;
-                        handler.postDelayed(this::waitForCapturedText, 450L);
-                    } else if (copyAttempts < 70) {
-                        handler.postDelayed(this::findAndClickCopy, 450L);
+
+                        handler.postDelayed(
+                                this::waitForCapturedText,
+                                350L
+                        );
+
+                        return;
+                    }
+
+                    if (copyAttempts < 70) {
+                        updateStatus(
+                                "Teste: descendo até o botão COPIAR"
+                        );
+
+                        handler.postDelayed(
+                                this::findAndClickCopy,
+                                420L
+                        );
+
                     } else {
                         extractDetailsFromDom();
                     }
-                });
-                return;
-            }
-
-            if (copyAttempts < 70) {
-                updateStatus("Teste: procurando o botão COPIAR no resultado");
-                handler.postDelayed(this::findAndClickCopy, 450L);
-            } else {
-                extractDetailsFromDom();
-            }
-        });
+                }
+        );
     }
 
     private void waitForCapturedText() {
