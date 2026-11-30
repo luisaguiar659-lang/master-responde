@@ -639,50 +639,32 @@ public class MasterflixBackgroundAutomation {
     }
 
     private void extractDetailsFromDom() {
-        if (finished
-                || webView == null) {
-            return;
-        }
+        if (finished || webView == null) return;
 
-        updateStatus(
-                "Teste: lendo Detalhes do Cliente"
-        );
+        updateStatus("Teste: lendo resultado do painel");
 
-        // Mesmo fallback usado pelo motor STV+: lê campos e blocos
-        // do resultado, não apenas texto visível no body.
+        // O painel pode renderizar os dados em DIVs comuns, sem usar
+        // textarea, input, pre ou code. Seleciona o menor bloco visível
+        // que contenha URL, usuário e senha para evitar capturar a página inteira.
         String script =
-                "(function(){" +
-                        "var nodes=Array.from(document.querySelectorAll(" +
-                        "'textarea,input,pre,code,[contenteditable=true]'));" +
-                        "var values=nodes.filter(function(e){" +
-                        "return e.offsetWidth||e.offsetHeight||e.getClientRects().length;" +
-                        "}).map(function(e){" +
-                        "return (e.value||e.innerText||e.textContent||'').trim();" +
-                        "}).filter(function(v){return v.length>10;});" +
-                        "values.sort(function(a,b){return b.length-a.length;});" +
-                        "return values[0]||'';" +
-                        "})();";
+                "(function(){"
+                        + "function valid(s){var t=(s||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase();"
+                        + "return (t.indexOf('http://')>=0||t.indexOf('https://')>=0)"
+                        + "&&(t.indexOf('usuario')>=0||t.indexOf('username')>=0||t.indexOf('user:')>=0||t.indexOf('login:')>=0)"
+                        + "&&(t.indexOf('senha')>=0||t.indexOf('password')>=0||t.indexOf('pass:')>=0);}"
+                        + "var a=Array.from(document.querySelectorAll('body *')).filter(function(e){return e.offsetWidth||e.offsetHeight||e.getClientRects().length;})"
+                        + ".map(function(e){return (e.innerText||e.textContent||'').trim();}).filter(function(t){return t.length>10&&valid(t);});"
+                        + "a.sort(function(x,y){return x.length-y.length;});if(a.length)return a[0];"
+                        + "var b=Array.from(document.querySelectorAll('textarea,input,pre,code,[contenteditable=true]'))"
+                        + ".map(function(e){return (e.value||e.innerText||e.textContent||'').trim();}).filter(valid);"
+                        + "b.sort(function(x,y){return x.length-y.length;});return b[0]||'';"
+                        + "})();";
 
-        webView.evaluateJavascript(
-                script,
-                value -> {
-                    String text =
-                            decodeJavascriptString(
-                                    value
-                            ).trim();
-
-                    if (!text.isEmpty()
-                            && isValidGeneratedTest(text)) {
-
-                        success(text);
-
-                    } else {
-                        fail(
-                                "Não consegui capturar o conteúdo completo do teste."
-                        );
-                    }
-                }
-        );
+        webView.evaluateJavascript(script, value -> {
+            String text = decodeJavascriptString(value).trim();
+            if (isValidGeneratedTest(text)) success(text);
+            else fail("Não consegui capturar o conteúdo completo do teste.");
+        });
     }
 
     private boolean isValidGeneratedTest(
