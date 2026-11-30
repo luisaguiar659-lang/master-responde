@@ -3,7 +3,7 @@ name: Build MASTER RESPONDE APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, integracao-funcionalidades]
     paths:
       - ".github/workflows/main.yml"
       - "app/**"
@@ -32,6 +32,9 @@ jobs:
         run: |
           python3 patches/v2.1.0/add_master_ibo_integration.py || true
           python3 patches/v2.1.0/add_master_ibo_command_router.py || true
+
+      - name: Integrar assistente offline gratuito
+        run: python3 patches/v2.2.0/integrate_offline_assistant.py
 
       - name: Preparar assinatura release original
         env:
