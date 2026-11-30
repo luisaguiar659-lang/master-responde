@@ -3162,6 +3162,17 @@ public class NotificationAccessService extends NotificationListenerService {
         return null;
     }
 
+    /** Fallback para fluxos antigos que ainda não transportam a chave do evento. */
+    public Notification getActiveWhatsAppNotificationForReply(Notification reference) {
+        if (reference == null) return null;
+        try {
+            String locator = BackgroundRuntime.notificationLocator(reference);
+            return findActiveWhatsAppNotification(locator);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
     private Notification findActiveWhatsAppNotification(
             String locator
     ) {
