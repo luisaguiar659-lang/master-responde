@@ -2,8 +2,6 @@ package com.masterresponde.app;
 
 import android.app.Notification;
 import android.content.Context;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
@@ -13,11 +11,13 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.JavascriptInterface;
 import org.json.JSONObject;
+import java.util.HashSet;
+import java.util.Set;
 
 /** Automação STV+ isolada; não utiliza estado nem classes de automação MasterFlix. */
 public final class StvPlusBackgroundAutomation {
     private static final Object LOCK = new Object();
-    private static StvPlusBackgroundAutomation active;
+    private static final Set<StvPlusBackgroundAutomation> RUNNING = new HashSet<>();
     private final Context context;
     private final Context replyContext;
     private final Notification notification;
@@ -35,9 +35,13 @@ public final class StvPlusBackgroundAutomation {
     private StvPlusBackgroundAutomation(Context c, Notification n, SharedPreferences p, String m) {
         replyContext=c; context=c.getApplicationContext(); notification=n; prefs=p; mode="adult".equals(m)?"adult":"standard";
     }
-    public static boolean isRunning(){ synchronized(LOCK){return active!=null&&!active.finished;} }
+    public static boolean isRunning(){ synchronized(LOCK){return !RUNNING.isEmpty();} }
     public static boolean start(Context c, Notification n, SharedPreferences p, String m){
-        synchronized(LOCK){if(isRunning())return false;active=new StvPlusBackgroundAutomation(c,n,p,m);active.handler.post(active::begin);return true;}
+        if(c==null||n==null||p==null)return false;
+        final StvPlusBackgroundAutomation task;
+        synchronized(LOCK){task=new StvPlusBackgroundAutomation(c,n,p,m);RUNNING.add(task);}
+        task.handler.post(task::begin);
+        return true;
     }
     private void begin(){
         try{
@@ -102,22 +106,11 @@ public final class StvPlusBackgroundAutomation {
         if(finished)return;
         String value=capturedCopyText==null?"":capturedCopyText.trim();
         // Alguns painéis copiam diretamente para o clipboard nativo.
-        if(!isValidGeneratedTest(value)) value=readClipboardText();
+        
         if(isValidGeneratedTest(value)){sendResult(value);return;}
         if(++captureAttempts<24){handler.postDelayed(this::waitForCapturedText,350L);}
         else extractResult();
     }
-    private String readClipboardText(){
-        try{
-            ClipboardManager manager=(ClipboardManager)context.getSystemService(Context.CLIPBOARD_SERVICE);
-            if(manager==null||!manager.hasPrimaryClip())return "";
-            ClipData clip=manager.getPrimaryClip();
-            if(clip==null||clip.getItemCount()==0)return "";
-            CharSequence text=clip.getItemAt(0).coerceToText(context);
-            return text==null?"":text.toString().trim();
-        }catch(Exception ignored){return "";}
-    }
-
     private void sendResult(String result){
         if(finished)return;
         if(!isValidGeneratedTest(result)){
@@ -164,7 +157,7 @@ public final class StvPlusBackgroundAutomation {
     }
     private void status(String s){prefs.edit().putString("last_stv_status",s).apply();}
     private String decode(String v){if(v==null||"null".equals(v))return"";try{Object o=new org.json.JSONTokener(v).nextValue();return o==null?"":o.toString();}catch(Exception e){return v;}}
-    private void cleanup(){handler.post(()->{try{if(web!=null){web.removeJavascriptInterface("StvBridge");web.stopLoading();web.loadUrl("about:blank");web.destroy();web=null;}}catch(Throwable ignored){}synchronized(LOCK){if(active==this)active=null;}TestAutomationQueue.onStvFinished();});}
+    private void cleanup(){handler.post(()->{try{if(web!=null){web.removeJavascriptInterface("StvBridge");web.stopLoading();web.loadUrl("about:blank");web.destroy();web=null;}}catch(Throwable ignored){}synchronized(LOCK){RUNNING.remove(this);}});}
     public class Bridge {
         @JavascriptInterface
         public void copiedText(String value) {
