@@ -30,7 +30,30 @@ public class WhatsAppReply {
             Notification notification,
             String message
     ) {
-        return send(context, notification, message, null);
+        // Fluxos de geração de teste (STV+ e MasterFlix) usam a notificação
+        // capturada no início da solicitação. Preservamos esse RemoteInput
+        // original, como na versão estável 0c1a6f9, mas executamos sem espera.
+        if (context == null
+                || notification == null
+                || message == null
+                || message.trim().isEmpty()) {
+            return false;
+        }
+
+        ReplyActionInfo actionInfo = inspectReplyActions(notification);
+        if (actionInfo.freeFormInputs == 0) {
+            return false;
+        }
+
+        Context appContext = context.getApplicationContext();
+        final Notification originalNotification = notification;
+        HANDLER.post(() -> sendNow(
+                appContext,
+                originalNotification,
+                null,
+                message
+        ));
+        return true;
     }
 
     public static boolean send(
