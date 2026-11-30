@@ -45,10 +45,13 @@ public class WhatsAppReply {
             return false;
         }
 
-        Context appContext = context.getApplicationContext();
+        // Preserve o NotificationAccessService até sendNow. O serviço é
+        // necessário para localizar a notificação ativa mais recente da conversa
+        // e recuperar um RemoteInput válido se o original tiver sido atualizado.
+        final Context replyContext = context;
         final Notification originalNotification = notification;
         HANDLER.post(() -> sendNow(
-                appContext,
+                replyContext,
                 originalNotification,
                 null,
                 message
