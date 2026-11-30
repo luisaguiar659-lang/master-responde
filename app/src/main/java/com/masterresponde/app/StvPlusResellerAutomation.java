@@ -133,13 +133,7 @@ public class StvPlusResellerAutomation {
                 return false;
             }
 
-            if (!MasterflixAutomationGate.tryAcquire(
-                    "stv_reseller"
-            )) {
-                return false;
-            }
-
-            try {
+try {
                 current =
                         new StvPlusResellerAutomation(
                                 context,
@@ -157,11 +151,7 @@ public class StvPlusResellerAutomation {
                 return true;
 
             } catch (Throwable e) {
-                MasterflixAutomationGate.release(
-                        "stv_reseller"
-                );
-
-                current =
+current =
                         null;
 
                 return false;
@@ -1816,11 +1806,7 @@ public class StvPlusResellerAutomation {
                     } catch (Exception ignored) {
                     }
 
-                    MasterflixAutomationGate.release(
-                            "stv_reseller"
-                    );
-
-                    synchronized (LOCK) {
+synchronized (LOCK) {
                         if (current == this) {
                             current =
                                     null;
