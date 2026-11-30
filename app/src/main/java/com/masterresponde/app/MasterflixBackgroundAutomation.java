@@ -29,6 +29,7 @@ public class MasterflixBackgroundAutomation {
     private static MasterflixBackgroundAutomation current;
 
     private final Context context;
+    private final Context replyContext;
     private final Notification whatsappNotification;
     private final SharedPreferences prefs;
     private final Handler handler =
@@ -49,6 +50,7 @@ public class MasterflixBackgroundAutomation {
             Notification notification,
             SharedPreferences prefs
     ) {
+        this.replyContext = context;
         this.context =
                 context.getApplicationContext();
 
@@ -727,7 +729,7 @@ public class MasterflixBackgroundAutomation {
 
         boolean sent =
                 WhatsAppReply.send(
-                        context,
+                        replyContext,
                         whatsappNotification,
                         fullContent
                 );
@@ -787,7 +789,7 @@ public class MasterflixBackgroundAutomation {
                 .apply();
 
         MessageSettings.send(
-                context,
+                replyContext,
                 whatsappNotification,
                 prefs,
                 MessageSettings.MSG_MASTERFLIX_BACKGROUND_FAIL,
