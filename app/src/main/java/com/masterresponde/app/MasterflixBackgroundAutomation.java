@@ -516,38 +516,19 @@ public class MasterflixBackgroundAutomation {
                 "Teste: lendo Detalhes do Cliente"
         );
 
+        // Mesmo fallback usado pelo motor STV+: lê campos e blocos
+        // do resultado, não apenas texto visível no body.
         String script =
                 "(function(){" +
-                        "var all=document.querySelectorAll('body *');" +
-                        "var best='';" +
-
-                        "for(var i=0;i<all.length;i++){" +
-                        "var text=(all[i].innerText||all[i].textContent||'').trim();" +
-                        "if(!text)continue;" +
-
-                        "var low=text.toLowerCase();" +
-
-                        "var hasM3u=" +
-                        "low.indexOf('m3u')!==-1" +
-                        "||low.indexOf('get.php')!==-1;" +
-
-                        "var hasUser=" +
-                        "low.indexOf('usuario')!==-1" +
-                        "||low.indexOf('usuário')!==-1" +
-                        "||low.indexOf('username=')!==-1;" +
-
-                        "var hasPass=" +
-                        "low.indexOf('senha')!==-1" +
-                        "||low.indexOf('password=')!==-1;" +
-
-                        "if(hasM3u&&hasUser&&hasPass){" +
-                        "if(!best||text.length<best.length){" +
-                        "best=text;" +
-                        "}" +
-                        "}" +
-                        "}" +
-
-                        "return best;" +
+                        "var nodes=Array.from(document.querySelectorAll(" +
+                        "'textarea,input,pre,code,[contenteditable=true]'));" +
+                        "var values=nodes.filter(function(e){" +
+                        "return e.offsetWidth||e.offsetHeight||e.getClientRects().length;" +
+                        "}).map(function(e){" +
+                        "return (e.value||e.innerText||e.textContent||'').trim();" +
+                        "}).filter(function(v){return v.length>10;});" +
+                        "values.sort(function(a,b){return b.length-a.length;});" +
+                        "return values[0]||'';" +
                         "})();";
 
         webView.evaluateJavascript(
@@ -587,24 +568,23 @@ public class MasterflixBackgroundAutomation {
                 normalized.contains("http://")
                         || normalized.contains("https://");
 
+        // Igual ao critério funcional do STV+: o resultado precisa
+        // conter URL, usuário e senha. Não exige "m3u/get.php",
+        // pois o painel pode entregar os dados em formato Xtream.
         boolean hasUser =
                 normalized.contains("usuario")
-                        || normalized.contains("username=")
-                        || normalized.contains("user:");
+                        || normalized.contains("username")
+                        || normalized.contains("user:")
+                        || normalized.contains("login:");
 
         boolean hasPass =
                 normalized.contains("senha")
-                        || normalized.contains("password=")
+                        || normalized.contains("password")
                         || normalized.contains("pass:");
-
-        boolean hasM3u =
-                normalized.contains("m3u")
-                        || normalized.contains("get.php");
 
         return hasUrl
                 && hasUser
-                && hasPass
-                && hasM3u;
+                && hasPass;
     }
 
     private void success(
