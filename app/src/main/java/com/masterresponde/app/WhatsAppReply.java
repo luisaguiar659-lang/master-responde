@@ -14,24 +14,16 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.text.Normalizer;
 import java.util.Locale;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 public class WhatsAppReply {
 
     public static final String KEY_LAST_SEND_DIAGNOSTIC = "last_send_diagnostic";
     public static final String KEY_LAST_SEND_DIAGNOSTIC_TIME = "last_send_diagnostic_time";
 
-    private static final Object LOCK =
-            new Object();
-
     private static final Handler HANDLER =
             new Handler(
                     Looper.getMainLooper()
             );
-
-    private static final Map<String, Long> LAST_SCHEDULED =
-            new ConcurrentHashMap<>();
 
     public static boolean send(
             Context context,
@@ -68,35 +60,8 @@ public class WhatsAppReply {
                 + ", RemoteInputs=" + actionInfo.remoteInputs
                 + ", texto livre=" + actionInfo.freeFormInputs);
 
-        Context appContext =
-                context.getApplicationContext();
-
-        SharedPreferences prefs =
-                appContext.getSharedPreferences(
-                        "master_responde",
-                        Context.MODE_PRIVATE
-                );
-
-        String conversationKey =
-                conversationKey(
-                        notification
-                );
-
-        String queueKey =
-                "reply_queue_"
-                        + hashKey(
-                        conversationKey
-                );
-
-        // Respostas automáticas privadas não devem ficar presas a horários
-        // persistidos de execuções anteriores. Remove qualquer fila antiga e
-        // entrega a resposta ao Handler imediatamente.
-        synchronized (LOCK) {
-            LAST_SCHEDULED.remove(conversationKey);
-            prefs.edit().remove(queueKey).apply();
-        }
-
-        recordDiagnostic(context, "RESPOSTA EM EXECUÇÃO: envio imediato; fila de atraso removida");
+        // Não existe fila, horário persistido ou intervalo entre respostas.
+        recordDiagnostic(context, "RESPOSTA EM EXECUÇÃO: envio imediato, sem agendamento");
 
         HANDLER.post(
                 () -> sendNow(
