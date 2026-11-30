@@ -82,15 +82,6 @@ public class MessageSettings {
     public static final String KEY_GROUP_OPTION_8 =
             "cfg_group_option_8";
 
-    public static final String KEY_REPLY_DELAY_SECONDS =
-            "cfg_reply_delay_seconds";
-
-    public static final String KEY_MIN_REPLY_INTERVAL_SECONDS =
-            "cfg_min_reply_interval_seconds";
-
-    public static final String KEY_SEQUENCE_INTERVAL_SECONDS =
-            "cfg_sequence_interval_seconds";
-
     public static final String KEY_PRIVATE_DUPLICATE_SECONDS =
             "cfg_private_duplicate_seconds";
 
