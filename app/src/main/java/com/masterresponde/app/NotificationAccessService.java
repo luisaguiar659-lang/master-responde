@@ -2678,14 +2678,9 @@ public class NotificationAccessService extends NotificationListenerService {
         }
 
         prefs.edit().putLong(guardKey, now).apply();
-        int waiting = TestAutomationQueue.masterflixWaiting();
-        String waitMessage = waiting > 1
-                ? MessageSettings.applyVariables(
-                        MessageSettings.getText(prefs, MessageSettings.MSG_MASTERFLIX_QUEUE_WAITING,
-                                MessageSettings.DEFAULT_MASTERFLIX_QUEUE_WAITING),
-                        MessageSettings.variables("QUANTIDADE", String.valueOf(waiting)))
-                : MessageSettings.getText(prefs, MessageSettings.MSG_MASTERFLIX_QUEUED,
-                        MessageSettings.DEFAULT_MASTERFLIX_QUEUED);
+        String waitMessage = MessageSettings.getText(
+                prefs, MessageSettings.MSG_MASTERFLIX_QUEUED,
+                MessageSettings.DEFAULT_MASTERFLIX_QUEUED);
         WhatsAppReply.send(this, notification, waitMessage);
         prefs.edit().putString("last_test_status",
                 "Teste MASTERFLIX recebido; execução independente iniciada").apply();
@@ -2697,9 +2692,7 @@ public class NotificationAccessService extends NotificationListenerService {
     ) {
         if (notification == null
                 || prefs == null
-                || MasterflixAutomationGate.isBusy()
-                || MasterflixBackgroundAutomation.isRunning()
-                || MasterflixResellerAutomation.isRunning()) {
+) {
             return false;
         }
 
@@ -2856,17 +2849,11 @@ public class NotificationAccessService extends NotificationListenerService {
             }
         }
 
-        if (!MasterflixAutomationGate.isBusy()
-                && BackgroundRuntime.hasFreshResellerPending(stvPrefs)
-                && recoverPendingStvReseller(stvPrefs)) {
-            return;
+        if (BackgroundRuntime.hasFreshResellerPending(stvPrefs)) {
+            recoverPendingStvReseller(stvPrefs);
         }
 
-        if (MasterflixAutomationGate.isBusy()
-                || MasterflixBackgroundAutomation.isRunning()
-                || MasterflixResellerAutomation.isRunning()) {
-            return;
-        }
+
 
         long resellerAt =
                 prefs.getLong(
