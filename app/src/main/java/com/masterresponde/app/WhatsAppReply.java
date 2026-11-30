@@ -64,7 +64,7 @@ public class WhatsAppReply {
                     + actionInfo.actions + ", RemoteInputs=" + actionInfo.remoteInputs);
             return false;
         }
-        recordDiagnostic(context, "RESPOSTA AGENDADA: ação=" + actionInfo.actions
+        recordDiagnostic(context, "RESPOSTA PRONTA PARA ENVIO IMEDIATO: ação=" + actionInfo.actions
                 + ", RemoteInputs=" + actionInfo.remoteInputs
                 + ", texto livre=" + actionInfo.freeFormInputs);
 
@@ -192,6 +192,8 @@ public class WhatsAppReply {
 
         if (actions == null) {
             recordDiagnostic(context, "FALHA NO ENVIO: ações da notificação indisponíveis no momento do envio");
+            recordFinalEvent(context, "FALHA NO ENVIO",
+                    "Ações da notificação indisponíveis", "FALHA");
             return false;
         }
 
@@ -265,9 +267,11 @@ public class WhatsAppReply {
             }
         }
 
-        recordDiagnostic(context, foundFreeFormInput
-                ? "FALHA NO ENVIO: ação de resposta sem PendingIntent utilizável"
-                : "FALHA NO ENVIO: RemoteInput de texto livre desapareceu antes do envio");
+        String failure = foundFreeFormInput
+                ? "Ação de resposta sem PendingIntent utilizável"
+                : "RemoteInput de texto livre desapareceu antes do envio";
+        recordDiagnostic(context, "FALHA NO ENVIO: " + failure);
+        recordFinalEvent(context, "FALHA NO ENVIO", failure, "FALHA");
         return false;
     }
 
