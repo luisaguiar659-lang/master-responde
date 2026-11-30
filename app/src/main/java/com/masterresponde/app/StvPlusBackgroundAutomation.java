@@ -17,6 +17,7 @@ public final class StvPlusBackgroundAutomation {
     private static final Object LOCK = new Object();
     private static StvPlusBackgroundAutomation active;
     private final Context context;
+    private final Context replyContext;
     private final Notification notification;
     private final SharedPreferences prefs;
     private final String mode;
@@ -30,7 +31,7 @@ public final class StvPlusBackgroundAutomation {
     private volatile String capturedCopyText = "";
 
     private StvPlusBackgroundAutomation(Context c, Notification n, SharedPreferences p, String m) {
-        context=c.getApplicationContext(); notification=n; prefs=p; mode="adult".equals(m)?"adult":"standard";
+        replyContext=c; context=c.getApplicationContext(); notification=n; prefs=p; mode="adult".equals(m)?"adult":"standard";
     }
     public static boolean isRunning(){ synchronized(LOCK){return active!=null&&!active.finished;} }
     public static boolean start(Context c, Notification n, SharedPreferences p, String m){
@@ -110,7 +111,7 @@ public final class StvPlusBackgroundAutomation {
         }
         finished=true;
         boolean sent=MessageSettings.send(
-                context, notification, prefs,
+                replyContext, notification, prefs,
                 MessageSettings.MSG_STV_TEST_SUCCESS,
                 MessageSettings.DEFAULT_STV_TEST_SUCCESS,
                 MessageSettings.variables("RESULTADO", result));
@@ -140,7 +141,7 @@ public final class StvPlusBackgroundAutomation {
         finished=true;
         EventLog.add(context,"FALHA","STV+","Geração de teste interrompida",reason);
         status(reason);
-        MessageSettings.send(context, notification, prefs,
+        MessageSettings.send(replyContext, notification, prefs,
                 MessageSettings.MSG_STV_TEST_FAIL,
                 MessageSettings.DEFAULT_STV_TEST_FAIL,
                 MessageSettings.variables("MOTIVO", reason));
