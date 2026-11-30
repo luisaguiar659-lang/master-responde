@@ -3532,17 +3532,9 @@ public class NotificationAccessService extends NotificationListenerService {
                             MODE_PRIVATE
                     );
 
-            long sequenceInterval =
-                    MessageSettings.getMilliseconds(
-                            prefs,
-                            MessageSettings.KEY_SEQUENCE_INTERVAL_SECONDS,
-                            MessageSettings.DEFAULT_SEQUENCE_INTERVAL_SECONDS
-                    );
-
-            long delay =
-                    i * sequenceInterval;
-
-            handler.postDelayed(
+            // Sequências também são executadas sem temporizador: cada item
+            // é colocado imediatamente na fila principal, preservando a ordem.
+            handler.post(
                     () -> {
                         boolean sent = reply(notification, message);
 
@@ -3555,8 +3547,7 @@ public class NotificationAccessService extends NotificationListenerService {
                                     "Última sequência: concluída"
                             );
                         }
-                    },
-                    delay
+                    }
             );
         }
     }
