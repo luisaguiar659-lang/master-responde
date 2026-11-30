@@ -38,6 +38,15 @@ public class WhatsAppReply {
             Notification notification,
             String message
     ) {
+        return send(context, notification, message, null);
+    }
+
+    public static boolean send(
+            Context context,
+            Notification notification,
+            String message,
+            String notificationKey
+    ) {
         if (context == null) return false;
 
         if (notification == null) {
@@ -165,6 +174,7 @@ public class WhatsAppReply {
                 () -> sendNow(
                         appContext,
                         notification,
+                        notificationKey,
                         message
                 ),
                 delay
@@ -213,8 +223,23 @@ public class WhatsAppReply {
     private static boolean sendNow(
             Context context,
             Notification notification,
+            String notificationKey,
             String message
     ) {
+        // A notificação pode ser atualizada pelo WhatsApp durante o atraso configurado.
+        // Recarregamos a ação de resposta imediatamente antes de executar o PendingIntent.
+        if (context instanceof NotificationAccessService
+                && notificationKey != null
+                && !notificationKey.trim().isEmpty()) {
+            Notification latest = ((NotificationAccessService) context)
+                    .getActiveWhatsAppNotificationForReply(notificationKey);
+            if (latest == null) {
+                recordDiagnostic(context, "FALHA NO ENVIO: notificação ativa da conversa não encontrada; envio cancelado para evitar usar ação antiga");
+                return false;
+            }
+            notification = latest;
+            recordDiagnostic(context, "ENVIO: notificação ativa atualizada antes de executar a resposta");
+        }
         Notification.Action[] actions = notification == null ? null : notification.actions;
 
         if (actions == null) {
