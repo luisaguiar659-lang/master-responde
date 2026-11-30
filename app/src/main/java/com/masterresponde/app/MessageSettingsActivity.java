@@ -256,35 +256,6 @@ public class MessageSettingsActivity extends Activity {
                 true
         );
 
-        addSection(
-                content,
-                "TEMPOS — SEGUNDOS"
-        );
-
-        addNumberSetting(
-                content,
-                MessageSettings.KEY_REPLY_DELAY_SECONDS,
-                "Atraso antes de responder",
-                "Tempo entre receber uma mensagem e começar a resposta.",
-                MessageSettings.DEFAULT_REPLY_DELAY_SECONDS
-        );
-
-        addNumberSetting(
-                content,
-                MessageSettings.KEY_MIN_REPLY_INTERVAL_SECONDS,
-                "Intervalo mínimo entre respostas",
-                "Evita duas respostas saírem juntas para a mesma conversa.",
-                MessageSettings.DEFAULT_MIN_REPLY_INTERVAL_SECONDS
-        );
-
-        addNumberSetting(
-                content,
-                MessageSettings.KEY_SEQUENCE_INTERVAL_SECONDS,
-                "Intervalo em sequências",
-                "Usado nas categorias com Texto 1, Texto 2, Texto 3...",
-                MessageSettings.DEFAULT_SEQUENCE_INTERVAL_SECONDS
-        );
-
         addNumberSetting(
                 content,
                 MessageSettings.KEY_PRIVATE_DUPLICATE_SECONDS,
