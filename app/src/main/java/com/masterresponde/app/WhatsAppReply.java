@@ -172,11 +172,17 @@ public class WhatsAppReply {
                 latest = service.getActiveWhatsAppNotificationForReply(notification);
             }
 
-            if (latest != null) {
+            // Só substitui a notificação original quando a versão ativa
+            // realmente contém uma ação de resposta por texto livre.
+            // Algumas atualizações do WhatsApp removem temporariamente as ações;
+            // nesse caso, preservamos o PendingIntent original como fallback.
+            if (latest != null && inspectReplyActions(latest).freeFormInputs > 0) {
                 notification = latest;
-                recordDiagnostic(context, "ENVIO: ação da notificação ativa atualizada antes da resposta");
+                recordDiagnostic(context, "ENVIO: ação de resposta ativa atualizada antes da execução");
             } else {
-                recordDiagnostic(context, "AVISO NO ENVIO: notificação ativa não localizada; tentando ação original");
+                recordDiagnostic(context, latest == null
+                        ? "AVISO NO ENVIO: notificação ativa não localizada; tentando ação original"
+                        : "AVISO NO ENVIO: atualização ativa sem RemoteInput; preservando ação original");
             }
         }
         Notification.Action[] actions = notification == null ? null : notification.actions;
