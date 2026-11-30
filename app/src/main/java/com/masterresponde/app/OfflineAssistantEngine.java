@@ -48,12 +48,22 @@ public final class OfflineAssistantEngine {
                     bestReply = reply;
                 }
             }
-            if (bestScore > 0) return bestReply;
+            if (bestScore > 0) return applyBusinessInfo(prefs, bestReply);
         } catch (Exception ignored) {
             // Configuração inválida não interrompe o atendimento principal.
         }
 
         return builtInReply(input);
+    }
+
+    private static String applyBusinessInfo(SharedPreferences prefs, String reply) {
+        if (reply == null) return null;
+        return reply
+                .replace("{EMPRESA}", prefs.getString("offline_business_name", ""))
+                .replace("{ENDERECO}", prefs.getString("offline_business_address", ""))
+                .replace("{HORARIO}", prefs.getString("offline_business_hours", ""))
+                .replace("{PAGAMENTO}", prefs.getString("offline_business_payments", ""))
+                .replace("{ENTREGA}", prefs.getString("offline_business_delivery", ""));
     }
 
     private static String builtInReply(String input) {
