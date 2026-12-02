@@ -2768,55 +2768,25 @@ public class NotificationAccessService extends NotificationListenerService {
     }
 
     private void recoverPendingAutomations() {
-        SharedPreferences prefs =
-                getSharedPreferences(
-                        "master_responde",
-                        MODE_PRIVATE
-                );
+        SharedPreferences prefs = getSharedPreferences("master_responde", MODE_PRIVATE);
+        if (!prefs.getBoolean("bot_enabled", false)) return;
 
-        if (!prefs.getBoolean(
-                "bot_enabled",
-                false
-        )) {
-            return;
-        }
+        expireStalePendingTasks(prefs);
+        SharedPreferences stvPrefs = getSharedPreferences("master_responde_stv", MODE_PRIVATE);
+        expireStalePendingTasks(stvPrefs);
 
-        expireStalePendingTasks(
-                prefs
-        );
-
-        SharedPreferences stvPrefs =
-                getSharedPreferences("master_responde_stv", MODE_PRIVATE);
-
-        if (stvPrefs.getBoolean(BackgroundRuntime.KEY_RESELLER_PENDING, false)
-                && !BackgroundRuntime.hasFreshResellerPending(stvPrefs)) {
-            String stvContact = stvPrefs.getString(
-                    BackgroundRuntime.KEY_RESELLER_CONTACT, "");
-            BackgroundRuntime.clearResellerPending(stvPrefs, stvContact);
-            if (!stvContact.isEmpty()) {
-                stvPrefs.edit()
-                        .putString("stv_reseller_state_" + stvContact, "WAITING_EMAIL")
-                        .putString("last_stv_reseller_status",
-                                "Revenda STV+: tarefa anterior expirou; aguardando o e-mail novamente")
-                        .apply();
+        // Cada contato é recuperado isoladamente. Uma falha não interrompe os demais.
+        for (String contactKey : BackgroundRuntime.getResellerPendingContacts(stvPrefs)) {
+            if (BackgroundRuntime.hasFreshResellerPending(stvPrefs, contactKey)) {
+                recoverPendingStvReseller(stvPrefs, contactKey);
             }
         }
-
-        if (BackgroundRuntime.hasFreshResellerPending(stvPrefs)) {
-            recoverPendingStvReseller(stvPrefs);
+        for (String contactKey : BackgroundRuntime.getResellerPendingContacts(prefs)) {
+            if (BackgroundRuntime.hasFreshResellerPending(prefs, contactKey)) {
+                recoverPendingReseller(prefs, contactKey);
+            }
         }
-
-
-
-        // Recupera cada fluxo de forma independente. A recuperação de uma
-        // revenda não pode impedir que um teste pendente também seja retomado.
-        if (BackgroundRuntime.hasFreshResellerPending(prefs)) {
-            recoverPendingReseller(prefs);
-        }
-
-        if (BackgroundRuntime.hasFreshTestPending(prefs)) {
-            recoverPendingTest(prefs);
-        }
+        if (BackgroundRuntime.hasFreshTestPending(prefs)) recoverPendingTest(prefs);
     }
 
     private boolean recoverPendingTest(
@@ -2857,13 +2827,9 @@ public class NotificationAccessService extends NotificationListenerService {
     }
 
     private boolean recoverPendingStvReseller(
-            SharedPreferences prefs
+            SharedPreferences prefs,
+            String contactKey
     ) {
-        String contactKey =
-                prefs.getString(
-                        BackgroundRuntime.KEY_RESELLER_CONTACT,
-                        ""
-                );
 
         if (contactKey.isEmpty()) {
             BackgroundRuntime.clearResellerPending(
@@ -2909,10 +2875,7 @@ public class NotificationAccessService extends NotificationListenerService {
         }
 
         String locator =
-                prefs.getString(
-                        BackgroundRuntime.KEY_RESELLER_LOCATOR,
-                        ""
-                );
+                BackgroundRuntime.getResellerPendingLocator(prefs, contactKey);
 
         Notification notification =
                 findActiveWhatsAppNotification(
@@ -2946,13 +2909,9 @@ public class NotificationAccessService extends NotificationListenerService {
 
 
     private boolean recoverPendingReseller(
-            SharedPreferences prefs
+            SharedPreferences prefs,
+            String contactKey
     ) {
-        String contactKey =
-                prefs.getString(
-                        BackgroundRuntime.KEY_RESELLER_CONTACT,
-                        ""
-                );
 
         if (contactKey.isEmpty()) {
             BackgroundRuntime.clearResellerPending(
