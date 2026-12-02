@@ -2842,52 +2842,14 @@ public class NotificationAccessService extends NotificationListenerService {
 
 
 
-        long resellerAt =
-                prefs.getLong(
-                        BackgroundRuntime.KEY_RESELLER_PENDING_AT,
-                        0L
-                );
-
-        long testAt =
-                prefs.getLong(
-                        BackgroundRuntime.KEY_TEST_PENDING_AT,
-                        0L
-                );
-
-        boolean resellerFirst =
-                BackgroundRuntime.hasFreshResellerPending(
-                        prefs
-                )
-                        && (!BackgroundRuntime.hasFreshTestPending(
-                        prefs
-                )
-                        || resellerAt <= testAt);
-
-        if (resellerFirst) {
-            if (recoverPendingReseller(
-                    prefs
-            )) {
-                return;
-            }
+        // Recupera cada fluxo de forma independente. A recuperação de uma
+        // revenda não pode impedir que um teste pendente também seja retomado.
+        if (BackgroundRuntime.hasFreshResellerPending(prefs)) {
+            recoverPendingReseller(prefs);
         }
 
-        if (BackgroundRuntime.hasFreshTestPending(
-                prefs
-        )) {
-            if (recoverPendingTest(
-                    prefs
-            )) {
-                return;
-            }
-        }
-
-        if (!resellerFirst
-                && BackgroundRuntime.hasFreshResellerPending(
-                prefs
-        )) {
-            recoverPendingReseller(
-                    prefs
-            );
+        if (BackgroundRuntime.hasFreshTestPending(prefs)) {
+            recoverPendingTest(prefs);
         }
     }
 
