@@ -3089,13 +3089,18 @@ public class NotificationAccessService extends NotificationListenerService {
                     .apply();
         }
 
+        boolean stvModule = prefs == getSharedPreferences("master_responde_stv", MODE_PRIVATE);
+        String statePrefix = stvModule ? "stv_reseller_state_" : "reseller_state_";
+        String statusKey = stvModule ? "last_stv_reseller_status" : "last_reseller_status";
+        String expiredMessage = stvModule
+                ? "Revenda STV+: verificação anterior expirou; envie o e-mail novamente"
+                : "Revenda: verificação anterior expirou; envie o e-mail novamente";
         for (String contactKey : BackgroundRuntime.getResellerPendingContacts(prefs)) {
             if (BackgroundRuntime.hasFreshResellerPending(prefs, contactKey)) continue;
             BackgroundRuntime.clearResellerPending(prefs, contactKey);
             prefs.edit()
-                    .putString("reseller_state_" + contactKey, "WAITING_EMAIL")
-                    .putString("last_reseller_status",
-                            "Revenda: verificação anterior expirou; envie o e-mail novamente")
+                    .putString(statePrefix + contactKey, "WAITING_EMAIL")
+                    .putString(statusKey, expiredMessage)
                     .apply();
         }
     }
