@@ -3089,37 +3089,14 @@ public class NotificationAccessService extends NotificationListenerService {
                     .apply();
         }
 
-        if (prefs.getBoolean(
-                BackgroundRuntime.KEY_RESELLER_PENDING,
-                false
-        )
-                && !BackgroundRuntime.hasFreshResellerPending(
-                prefs
-        )) {
-
-            String contactKey =
-                    prefs.getString(
-                            BackgroundRuntime.KEY_RESELLER_CONTACT,
-                            ""
-                    );
-
-            BackgroundRuntime.clearResellerPending(
-                    prefs,
-                    contactKey
-            );
-
-            if (!contactKey.isEmpty()) {
-                prefs.edit()
-                        .putString(
-                                "reseller_state_" + contactKey,
-                                "WAITING_EMAIL"
-                        )
-                        .putString(
-                                "last_reseller_status",
-                                "Revenda: verificação anterior expirou; envie o e-mail novamente"
-                        )
-                        .apply();
-            }
+        for (String contactKey : BackgroundRuntime.getResellerPendingContacts(prefs)) {
+            if (BackgroundRuntime.hasFreshResellerPending(prefs, contactKey)) continue;
+            BackgroundRuntime.clearResellerPending(prefs, contactKey);
+            prefs.edit()
+                    .putString("reseller_state_" + contactKey, "WAITING_EMAIL")
+                    .putString("last_reseller_status",
+                            "Revenda: verificação anterior expirou; envie o e-mail novamente")
+                    .apply();
         }
     }
 
