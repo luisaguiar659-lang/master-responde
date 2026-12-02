@@ -297,6 +297,30 @@ public final class BackgroundRuntime {
                 .apply();
     }
 
+    /**
+     * Limpa a pendência somente se ela ainda pertencer ao contato informado.
+     * Evita que o cancelamento de uma revenda apague a tarefa de outro contato.
+     */
+    public static void clearResellerPending(
+            SharedPreferences prefs,
+            String expectedContactKey
+    ) {
+        if (prefs == null
+                || expectedContactKey == null
+                || expectedContactKey.trim().isEmpty()) {
+            return;
+        }
+
+        String currentContact = prefs.getString(
+                KEY_RESELLER_CONTACT,
+                ""
+        );
+
+        if (expectedContactKey.equals(currentContact)) {
+            clearResellerPending(prefs);
+        }
+    }
+
     public static boolean hasFreshResellerPending(
             SharedPreferences prefs
     ) {
