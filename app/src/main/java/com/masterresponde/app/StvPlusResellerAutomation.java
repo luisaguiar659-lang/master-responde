@@ -28,7 +28,7 @@ public class StvPlusResellerAutomation {
     private static final Object LOCK =
             new Object();
 
-    private static StvPlusResellerAutomation current;
+    private static final java.util.Map<String, StvPlusResellerAutomation> RUNNING = new java.util.HashMap<>();
 
     private final Context context;
     private final Notification whatsappNotification;
@@ -128,32 +128,26 @@ public class StvPlusResellerAutomation {
             String mode
     ) {
         synchronized (LOCK) {
-            if (current != null
-                    && !current.finished) {
+            String key = registryKey(contactKey, email);
+            StvPlusResellerAutomation existing = RUNNING.get(key);
+            if (existing != null && !existing.finished) {
                 return false;
             }
 
-try {
-                current =
-                        new StvPlusResellerAutomation(
-                                context,
-                                notification,
-                                prefs,
-                                contactKey,
-                                email,
-                                mode
-                        );
-
-                current.handler.post(
-                        current::createAndStart
+            try {
+                StvPlusResellerAutomation task = new StvPlusResellerAutomation(
+                        context,
+                        notification,
+                        prefs,
+                        contactKey,
+                        email,
+                        mode
                 );
-
+                RUNNING.put(key, task);
+                task.handler.post(task::createAndStart);
                 return true;
-
             } catch (Throwable e) {
-current =
-                        null;
-
+                RUNNING.remove(key);
                 return false;
             }
         }
@@ -161,40 +155,43 @@ current =
 
     public static boolean isRunning() {
         synchronized (LOCK) {
-            return current != null
-                    && !current.finished;
+            for (StvPlusResellerAutomation task : RUNNING.values()) {
+                if (task != null && !task.finished) return true;
+            }
+            return false;
         }
+    }
+
+    private static String registryKey(String contactKey, String email) {
+        if (contactKey != null && !contactKey.trim().isEmpty()) {
+            return contactKey.trim();
+        }
+        return email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
     }
 
     public static boolean cancelFind(
             String requestedContactKey
     ) {
         synchronized (LOCK) {
-            if (current == null
-                    || current.finished
-                    || !MODE_FIND.equals(
-                    current.mode
-            )) {
+            StvPlusResellerAutomation target = null;
+            if (requestedContactKey != null && !requestedContactKey.trim().isEmpty()) {
+                target = RUNNING.get(requestedContactKey.trim());
+            } else {
+                for (StvPlusResellerAutomation task : RUNNING.values()) {
+                    if (task != null && !task.finished && MODE_FIND.equals(task.mode)) {
+                        target = task;
+                        break;
+                    }
+                }
+            }
+
+            if (target == null || target.finished || !MODE_FIND.equals(target.mode)) {
                 return false;
             }
 
-            if (requestedContactKey != null
-                    && !requestedContactKey.isEmpty()
-                    && !requestedContactKey.equals(
-                    current.contactKey
-            )) {
-                return false;
-            }
-
-            current.finished =
-                    true;
-
-            current.updateStatus(
-                    "Revenda: verificação cancelada"
-            );
-
-            current.cleanup();
-
+            target.finished = true;
+            target.updateStatus("Revenda: verificação cancelada");
+            target.cleanup();
             return true;
         }
     }
@@ -1793,9 +1790,13 @@ current =
                     } catch (Throwable ignored) {
                     }
 
-                    BackgroundRuntime.clearResellerPending(
-                            prefs
-                    );
+                    // Só limpa a recuperação global se ela ainda pertencer
+                    // a esta conversa; outra automação pode estar ativa em paralelo.
+                    String pendingContact = prefs.getString(
+                            BackgroundRuntime.KEY_RESELLER_CONTACT, "");
+                    if (contactKey != null && contactKey.equals(pendingContact)) {
+                        BackgroundRuntime.clearResellerPending(prefs);
+                    }
 
                     try {
                         new StvSecureStore(
@@ -1807,9 +1808,9 @@ current =
                     }
 
 synchronized (LOCK) {
-                        if (current == this) {
-                            current =
-                                    null;
+                        String key = registryKey(contactKey, email);
+                        if (RUNNING.get(key) == this) {
+                            RUNNING.remove(key);
                         }
                     }
                 }
