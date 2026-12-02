@@ -2828,7 +2828,7 @@ public class NotificationAccessService extends NotificationListenerService {
                 && !BackgroundRuntime.hasFreshResellerPending(stvPrefs)) {
             String stvContact = stvPrefs.getString(
                     BackgroundRuntime.KEY_RESELLER_CONTACT, "");
-            BackgroundRuntime.clearResellerPending(stvPrefs);
+            BackgroundRuntime.clearResellerPending(stvPrefs, stvContact);
             if (!stvContact.isEmpty()) {
                 stvPrefs.edit()
                         .putString("stv_reseller_state_" + stvContact, "WAITING_EMAIL")
@@ -3015,7 +3015,8 @@ public class NotificationAccessService extends NotificationListenerService {
         if (email == null
                 || email.trim().isEmpty()) {
             BackgroundRuntime.clearResellerPending(
-                    prefs
+                    prefs,
+                    contactKey
             );
 
             prefs.edit()
@@ -3180,7 +3181,8 @@ public class NotificationAccessService extends NotificationListenerService {
                     );
 
             BackgroundRuntime.clearResellerPending(
-                    prefs
+                    prefs,
+                    contactKey
             );
 
             if (!contactKey.isEmpty()) {
