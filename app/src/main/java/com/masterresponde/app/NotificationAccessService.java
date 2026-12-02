@@ -2004,7 +2004,8 @@ public class NotificationAccessService extends NotificationListenerService {
             );
 
             BackgroundRuntime.clearResellerPending(
-                    prefs
+                    prefs,
+                    contactKey
             );
 
             prefs.edit()
@@ -2374,7 +2375,8 @@ public class NotificationAccessService extends NotificationListenerService {
             );
 
             BackgroundRuntime.clearResellerPending(
-                    prefs
+                    prefs,
+                    contactKey
             );
 
             prefs.edit()
@@ -2924,7 +2926,8 @@ public class NotificationAccessService extends NotificationListenerService {
         if (email == null
                 || email.trim().isEmpty()) {
             BackgroundRuntime.clearResellerPending(
-                    prefs
+                    prefs,
+                    contactKey
             );
 
             prefs.edit()
