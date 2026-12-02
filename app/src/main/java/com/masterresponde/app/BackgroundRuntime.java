@@ -11,6 +11,9 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.text.Normalizer;
 import java.util.Locale;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 
 public final class BackgroundRuntime {
 
@@ -249,86 +252,135 @@ public final class BackgroundRuntime {
         );
     }
 
-    public static void markResellerPending(
+    private static final String KEY_RESELLER_RECORD_PREFIX = "background_reseller_record_";
+
+    private static String resellerRecordPrefix(String contactKey) {
+        return KEY_RESELLER_RECORD_PREFIX + digest(contactKey) + "_";
+    }
+
+    /** Grava uma pendência independente por contato, sem sobrescrever as demais. */
+    public static synchronized void markResellerPending(
             SharedPreferences prefs,
             Notification notification,
             String contactKey
     ) {
-        if (prefs == null) {
-            return;
-        }
-
+        if (prefs == null || contactKey == null || contactKey.trim().isEmpty()) return;
+        String prefix = resellerRecordPrefix(contactKey);
+        long now = System.currentTimeMillis();
         prefs.edit()
-                .putBoolean(
-                        KEY_RESELLER_PENDING,
-                        true
-                )
-                .putLong(
-                        KEY_RESELLER_PENDING_AT,
-                        System.currentTimeMillis()
-                )
-                .putString(
-                        KEY_RESELLER_LOCATOR,
-                        notificationLocator(
-                                notification
-                        )
-                )
-                .putString(
-                        KEY_RESELLER_CONTACT,
-                        contactKey == null
-                                ? ""
-                                : contactKey
-                )
+                .putString(prefix + "contact", contactKey)
+                .putString(prefix + "locator", notificationLocator(notification))
+                .putLong(prefix + "at", now)
+                .putBoolean(prefix + "pending", true)
                 .apply();
     }
 
-    public static void clearResellerPending(
-            SharedPreferences prefs
-    ) {
-        if (prefs == null) {
-            return;
+    /** Lista contatos com registros independentes, migrando a pendência legada quando necessário. */
+    public static synchronized List<String> getResellerPendingContacts(SharedPreferences prefs) {
+        List<String> contacts = new ArrayList<>();
+        if (prefs == null) return contacts;
+
+        Map<String, ?> all = prefs.getAll();
+        for (Map.Entry<String, ?> entry : all.entrySet()) {
+            String key = entry.getKey();
+            if (!key.startsWith(KEY_RESELLER_RECORD_PREFIX) || !key.endsWith("_contact")) continue;
+            String contact = prefs.getString(key, "");
+            String prefix = key.substring(0, key.length() - "contact".length());
+            if (!contact.isEmpty() && prefs.getBoolean(prefix + "pending", false)) contacts.add(contact);
         }
 
-        prefs.edit()
+        // Migração compatível: transforma a única pendência antiga em registro individual.
+        if (contacts.isEmpty() && prefs.getBoolean(KEY_RESELLER_PENDING, false)) {
+            String legacyContact = prefs.getString(KEY_RESELLER_CONTACT, "");
+            if (!legacyContact.isEmpty()) {
+                String prefix = resellerRecordPrefix(legacyContact);
+                prefs.edit()
+                        .putString(prefix + "contact", legacyContact)
+                        .putString(prefix + "locator", prefs.getString(KEY_RESELLER_LOCATOR, ""))
+                        .putLong(prefix + "at", prefs.getLong(KEY_RESELLER_PENDING_AT, 0L))
+                        .putBoolean(prefix + "pending", true)
+                        .apply();
+                contacts.add(legacyContact);
+            }
+        }
+        return contacts;
+    }
+
+    public static String getResellerPendingLocator(SharedPreferences prefs, String contactKey) {
+        if (prefs == null || contactKey == null || contactKey.isEmpty()) return "";
+        String value = prefs.getString(resellerRecordPrefix(contactKey) + "locator", null);
+        if (value == null && contactKey.equals(prefs.getString(KEY_RESELLER_CONTACT, ""))) {
+            return prefs.getString(KEY_RESELLER_LOCATOR, "");
+        }
+        return value == null ? "" : value;
+    }
+
+    public static long getResellerPendingAt(SharedPreferences prefs, String contactKey) {
+        if (prefs == null || contactKey == null || contactKey.isEmpty()) return 0L;
+        String prefix = resellerRecordPrefix(contactKey);
+        long value = prefs.getLong(prefix + "at", 0L);
+        if (value == 0L && contactKey.equals(prefs.getString(KEY_RESELLER_CONTACT, ""))) {
+            return prefs.getLong(KEY_RESELLER_PENDING_AT, 0L);
+        }
+        return value;
+    }
+
+    public static boolean hasFreshResellerPending(SharedPreferences prefs, String contactKey) {
+        if (prefs == null || contactKey == null || contactKey.isEmpty()) return false;
+        String prefix = resellerRecordPrefix(contactKey);
+        boolean pending = prefs.getBoolean(prefix + "pending", false);
+        long at = getResellerPendingAt(prefs, contactKey);
+        if (!pending && contactKey.equals(prefs.getString(KEY_RESELLER_CONTACT, ""))) {
+            pending = prefs.getBoolean(KEY_RESELLER_PENDING, false);
+        }
+        return pending && at > 0L && System.currentTimeMillis() - at <
+                AutomationTiming.getMilliseconds(prefs, AutomationTiming.KEY_PENDING_TIMEOUT_MS,
+                        AutomationTiming.DEFAULT_PENDING_TIMEOUT_MS);
+    }
+
+    public static synchronized void clearResellerPending(SharedPreferences prefs) {
+        if (prefs == null) return;
+        SharedPreferences.Editor editor = prefs.edit()
                 .remove(KEY_RESELLER_PENDING)
                 .remove(KEY_RESELLER_PENDING_AT)
                 .remove(KEY_RESELLER_LOCATOR)
-                .remove(KEY_RESELLER_CONTACT)
-                .apply();
+                .remove(KEY_RESELLER_CONTACT);
+        for (String contact : getResellerPendingContacts(prefs)) {
+            String prefix = resellerRecordPrefix(contact);
+            editor.remove(prefix + "contact").remove(prefix + "locator")
+                    .remove(prefix + "at").remove(prefix + "pending");
+        }
+        editor.apply();
     }
 
-    /**
-     * Limpa a pendência somente se ela ainda pertencer ao contato informado.
-     * Evita que o cancelamento de uma revenda apague a tarefa de outro contato.
-     */
-    public static void clearResellerPending(
+    /** Remove somente o registro do contato indicado; preserva todos os demais. */
+    public static synchronized void clearResellerPending(
             SharedPreferences prefs,
             String expectedContactKey
     ) {
-        if (prefs == null
-                || expectedContactKey == null
-                || expectedContactKey.trim().isEmpty()) {
-            return;
+        if (prefs == null || expectedContactKey == null || expectedContactKey.trim().isEmpty()) return;
+        String prefix = resellerRecordPrefix(expectedContactKey);
+        SharedPreferences.Editor editor = prefs.edit()
+                .remove(prefix + "contact")
+                .remove(prefix + "locator")
+                .remove(prefix + "at")
+                .remove(prefix + "pending");
+        if (expectedContactKey.equals(prefs.getString(KEY_RESELLER_CONTACT, ""))) {
+            editor.remove(KEY_RESELLER_PENDING)
+                    .remove(KEY_RESELLER_PENDING_AT)
+                    .remove(KEY_RESELLER_LOCATOR)
+                    .remove(KEY_RESELLER_CONTACT);
         }
-
-        String currentContact = prefs.getString(
-                KEY_RESELLER_CONTACT,
-                ""
-        );
-
-        if (expectedContactKey.equals(currentContact)) {
-            clearResellerPending(prefs);
-        }
+        editor.apply();
     }
 
-    public static boolean hasFreshResellerPending(
-            SharedPreferences prefs
-    ) {
-        return isFresh(
-                prefs,
-                KEY_RESELLER_PENDING,
-                KEY_RESELLER_PENDING_AT
-        );
+    /** Compatibilidade para chamadas antigas: verdadeiro se existir qualquer pendência válida. */
+    public static boolean hasFreshResellerPending(SharedPreferences prefs) {
+        if (prefs == null) return false;
+        for (String contact : getResellerPendingContacts(prefs)) {
+            if (hasFreshResellerPending(prefs, contact)) return true;
+        }
+        return false;
     }
 
     public static boolean notificationMatchesLocator(
