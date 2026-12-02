@@ -290,9 +290,9 @@ public final class BackgroundRuntime {
         }
 
         // Migração compatível: transforma a única pendência antiga em registro individual.
-        if (contacts.isEmpty() && prefs.getBoolean(KEY_RESELLER_PENDING, false)) {
+        if (prefs.getBoolean(KEY_RESELLER_PENDING, false)) {
             String legacyContact = prefs.getString(KEY_RESELLER_CONTACT, "");
-            if (!legacyContact.isEmpty()) {
+            if (!legacyContact.isEmpty() && !contacts.contains(legacyContact)) {
                 String prefix = resellerRecordPrefix(legacyContact);
                 prefs.edit()
                         .putString(prefix + "contact", legacyContact)
