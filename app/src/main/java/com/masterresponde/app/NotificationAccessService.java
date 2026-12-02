@@ -2702,60 +2702,24 @@ public class NotificationAccessService extends NotificationListenerService {
                 prefs
         );
 
-        if (BackgroundRuntime.hasFreshResellerPending(
-                prefs
-        )) {
-            String locator =
-                    prefs.getString(
-                            BackgroundRuntime.KEY_RESELLER_LOCATOR,
-                            ""
-                    );
+        for (String contactKey : BackgroundRuntime.getResellerPendingContacts(prefs)) {
+            if (!BackgroundRuntime.hasFreshResellerPending(prefs, contactKey)) continue;
+            String locator = BackgroundRuntime.getResellerPendingLocator(prefs, contactKey);
+            if (!BackgroundRuntime.notificationMatchesLocator(notification, locator)) continue;
 
-            if (BackgroundRuntime.notificationMatchesLocator(
-                    notification,
-                    locator
-            )) {
-                String contactKey =
-                        prefs.getString(
-                                BackgroundRuntime.KEY_RESELLER_CONTACT,
-                                ""
-                        );
+            String email = "";
+            try {
+                email = new SecureStore(this).get("pending_reseller_email_" + contactKey);
+            } catch (Exception ignored) {
+            }
 
-                String email =
-                        "";
-
-                try {
-                    email =
-                            new SecureStore(
-                                    this
-                            ).get(
-                                    "pending_reseller_email_" + contactKey
-                            );
-
-                } catch (Exception ignored) {
-                }
-
-                if (email != null
-                        && !email.trim().isEmpty()) {
-                    boolean started =
-                            MasterflixResellerAutomation.findReseller(
-                                    this,
-                                    notification,
-                                    prefs,
-                                    contactKey,
-                                    email
-                            );
-
-                    if (started) {
-                        prefs.edit()
-                                .putString(
-                                        "last_reseller_status",
-                                        "Revenda: verificação retomada automaticamente"
-                                )
-                                .apply();
-
-                        return true;
-                    }
+            if (email != null && !email.trim().isEmpty()) {
+                boolean started = MasterflixResellerAutomation.findReseller(
+                        this, notification, prefs, contactKey, email);
+                if (started) {
+                    prefs.edit().putString("last_reseller_status",
+                            "Revenda: verificação retomada automaticamente").apply();
+                    return true;
                 }
             }
         }
