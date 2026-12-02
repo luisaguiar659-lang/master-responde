@@ -1780,13 +1780,8 @@ public class MasterflixResellerAutomation {
                     } catch (Throwable ignored) {
                     }
 
-                    // Só limpa a recuperação global se ela ainda pertencer
-                    // a esta conversa; outra automação pode estar ativa em paralelo.
-                    String pendingContact = prefs.getString(
-                            BackgroundRuntime.KEY_RESELLER_CONTACT, "");
-                    if (contactKey != null && contactKey.equals(pendingContact)) {
-                        BackgroundRuntime.clearResellerPending(prefs);
-                    }
+                    // Limpa somente o registro persistente desta conversa.
+                    BackgroundRuntime.clearResellerPending(prefs, contactKey);
 
                     try {
                         new SecureStore(
