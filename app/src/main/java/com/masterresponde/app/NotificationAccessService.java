@@ -2957,10 +2957,7 @@ public class NotificationAccessService extends NotificationListenerService {
         }
 
         String locator =
-                prefs.getString(
-                        BackgroundRuntime.KEY_RESELLER_LOCATOR,
-                        ""
-                );
+                BackgroundRuntime.getResellerPendingLocator(prefs, contactKey);
 
         Notification notification =
                 findActiveWhatsAppNotification(
