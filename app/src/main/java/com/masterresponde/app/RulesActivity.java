@@ -5,22 +5,81 @@ import android.app.AlertDialog;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
-import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 import java.util.UUID;
 
 public class RulesActivity extends Activity {
+
+    private static final String[] MODE_IDS = {
+            RuleMatcher.MODE_SMART,
+            RuleMatcher.MODE_EXACT,
+            RuleMatcher.MODE_STARTS,
+            RuleMatcher.MODE_CONTAINS
+    };
+
+    private static final String[] MODE_LABELS = {
+            "Inteligente (recomendado)",
+            "Mensagem exatamente igual",
+            "Começa com o gatilho",
+            "Contém o texto (literal)"
+    };
+
+    /** Modelos prontos: nome, gatilho, resposta, cooldown(min), de, até. */
+    private static final String[][] TEMPLATES = {
+            {
+                    "Saudação",
+                    "oi, olá, bom dia, boa tarde, boa noite, opa, e aí",
+                    "{saudacao}, {nome}! 👋 Seja bem-vindo(a)! Como posso ajudar você hoje?\n---\n{saudacao}! 😊 Em que posso ajudar?",
+                    "120", "", ""
+            },
+            {
+                    "Valores e planos",
+                    "preço, valor, quanto custa, planos, mensalidade, quanto é",
+                    "Nossos planos:\n\n• Mensal: R$ XX,XX\n• Trimestral: R$ XX,XX\n• Anual: R$ XX,XX\n\nQuer que eu gere um teste para você conhecer? 😉",
+                    "30", "", ""
+            },
+            {
+                    "Formas de pagamento",
+                    "pix, pagamento, pagar, como pago, boleto, cartão, chave",
+                    "Aceitamos PIX e cartão.\n\nChave PIX: SUA-CHAVE-AQUI\nNome: SEU NOME\n\nApós pagar, envie o comprovante por aqui. ✅",
+                    "30", "", ""
+            },
+            {
+                    "Horário de atendimento",
+                    "horário, que horas, funciona, está aberto, atendem",
+                    "Nosso atendimento funciona de segunda a sábado, das 08:00 às 18:00. ⏰",
+                    "60", "", ""
+            },
+            {
+                    "Suporte / problema técnico",
+                    "não funciona, travando, travou, sem sinal, erro, problema, suporte, ajuda",
+                    "Sinto muito pelo transtorno! 😕\nPara agilizar, me diga:\n1) Qual aparelho você usa (TV, celular, box)?\n2) Qual mensagem aparece na tela?\n\nJá vamos te ajudar.",
+                    "15", "", ""
+            },
+            {
+                    "Fora do expediente (qualquer mensagem)",
+                    "*",
+                    "{saudacao}! Recebemos sua mensagem, mas estamos fora do horário de atendimento. Responderemos assim que possível. 🙏",
+                    "180", "18:00", "08:00"
+            }
+    };
 
     private SharedPreferences prefs;
     private LinearLayout content;
@@ -62,7 +121,7 @@ public class RulesActivity extends Activity {
         titles.setOrientation(LinearLayout.VERTICAL);
         titles.addView(text("REGRAS", 21, Color.WHITE, true));
         titles.addView(text(
-                "Respostas automáticas privadas",
+                "Respostas automáticas inteligentes",
                 12,
                 Color.rgb(150, 160, 170),
                 false
@@ -90,17 +149,31 @@ public class RulesActivity extends Activity {
         NeonUi.watch(root);
     }
 
+    // ------------------------------------------------------------------
+    // Lista
+    // ------------------------------------------------------------------
+
     private void renderRules() {
         content.removeAllViews();
 
-        Button simple = actionButton("+ REGRA COM RESPOSTA ÚNICA", true);
-        simple.setOnClickListener(v -> showSimpleDialog());
-        content.addView(simple);
+        Button create = actionButton("+ NOVA REGRA", true);
+        create.setOnClickListener(v -> showRuleDialog(null));
+        content.addView(create);
+
+        Button test = actionButton("TESTAR UMA MENSAGEM", false);
+        test.setOnClickListener(v -> showSimulator());
+        content.addView(test);
+
+        Button templates = actionButton("MODELOS PRONTOS", false);
+        templates.setOnClickListener(v -> showTemplates());
+        content.addView(templates);
 
         gap(12);
 
         content.addView(text(
-                "Cadastre palavras ou frases para enviar respostas automáticas em conversas privadas.",
+                "O bot entende palavras inteiras, plural, erros de digitação (\"preco\", \"vlaor\") e "
+                        + "alongamentos (\"oiii\"). Use vírgula para sinônimos e + para exigir várias palavras. "
+                        + "A primeira regra da lista que corresponder responde; use as setas para ajustar a prioridade.",
                 12,
                 Color.rgb(145, 155, 165),
                 false
@@ -113,7 +186,7 @@ public class RulesActivity extends Activity {
         if (rules.length() == 0) {
             LinearLayout empty = card();
             empty.addView(text(
-                    "Nenhuma regra cadastrada.",
+                    "Nenhuma regra cadastrada. Toque em \"MODELOS PRONTOS\" para começar rápido.",
                     15,
                     Color.rgb(170, 180, 190),
                     false
@@ -131,24 +204,31 @@ public class RulesActivity extends Activity {
             String reply = rule.optString("reply");
             String categoryId = rule.optString("category_id");
             String categoryName = rule.optString("category_name");
-            boolean exact = rule.optBoolean("exact", false);
 
             LinearLayout c = card();
 
-            c.addView(text(trigger, 17, Color.WHITE, true));
+            c.addView(text((i + 1) + ". " + trigger, 17, Color.WHITE, true));
 
             c.addView(text(
-                    exact ? "Correspondência: EXATA" : "Correspondência: CONTÉM",
+                    "Correspondência: " + modeLabelShort(RuleEngine.modeOf(rule)),
                     11,
                     Color.rgb(255, 150, 0),
                     true
             ));
 
+            String details = detailsLine(rule);
+            if (!details.isEmpty()) {
+                c.addView(text(details, 11, Color.rgb(0, 190, 255), false));
+            }
+
             String destination;
             if (!categoryId.isEmpty()) {
                 destination = "DESATIVADA — regra antiga vinculada à categoria de mídia: " + categoryName;
             } else {
-                destination = "Resposta: " + reply;
+                int variants = RuleMatcher.variants(reply).size();
+                destination = "Resposta"
+                        + (variants > 1 ? " (" + variants + " variações)" : "")
+                        + ": " + reply;
             }
 
             TextView response = text(
@@ -168,6 +248,19 @@ public class RulesActivity extends Activity {
                     true
             ));
 
+            int hits = RuleEngine.hits(prefs, id);
+            long last = RuleEngine.lastHit(prefs, id);
+            c.addView(text(
+                    hits == 0
+                            ? "Ainda não respondeu nenhuma mensagem"
+                            : "Respondeu " + hits + (hits == 1 ? " vez" : " vezes")
+                            + " • última: " + new SimpleDateFormat("dd/MM HH:mm", Locale.getDefault())
+                            .format(new Date(last)),
+                    11,
+                    Color.rgb(150, 160, 170),
+                    false
+            ));
+
             if (categoryId.isEmpty()) {
                 Button toggle = actionButton(enabled ? "DESATIVAR REGRA" : "ATIVAR REGRA", false);
                 toggle.setOnClickListener(v -> toggleRule(id));
@@ -184,11 +277,9 @@ public class RulesActivity extends Activity {
                 Button down = actionButton("MOVER PARA BAIXO", false);
                 down.setOnClickListener(v -> moveRule(id, 1));
                 c.addView(down);
-            }
 
-            if (categoryId.isEmpty()) {
                 Button edit = actionButton("EDITAR REGRA", true);
-                edit.setOnClickListener(v -> showEditDialog(id));
+                edit.setOnClickListener(v -> showRuleDialog(id));
                 c.addView(edit);
             }
 
@@ -201,143 +292,381 @@ public class RulesActivity extends Activity {
         }
     }
 
-    private void showSimpleDialog() {
-        LinearLayout box = dialogBox();
-
-        EditText trigger = field("Palavra ou frase");
-        box.addView(trigger);
-
-        EditText reply = field("Resposta automática");
-        reply.setMinLines(3);
-        reply.setGravity(Gravity.TOP);
-        box.addView(reply);
-
-        CheckBox exact = exactCheck();
-        box.addView(exact);
-
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("Regra com resposta única")
-                .setView(box)
-                .setNegativeButton("CANCELAR", null)
-                .setPositiveButton("SALVAR", null)
-                .create();
-
-        dialog.setOnShowListener(d -> {
-            Button save = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-            save.setOnClickListener(v -> {
-                String t = trigger.getText().toString().trim();
-                String r = reply.getText().toString().trim();
-
-                if (t.isEmpty()) {
-                    trigger.setError("Informe a palavra ou frase.");
-                    return;
-                }
-
-                if (r.isEmpty()) {
-                    reply.setError("Informe a resposta.");
-                    return;
-                }
-
-                addSimpleRule(t, r, exact.isChecked());
-                dialog.dismiss();
-                renderRules();
-            });
-        });
-
-        dialog.show();
-    }
-
-    private void addSimpleRule(String trigger, String reply, boolean exact) {
-        JSONArray rules = loadRules();
-
-        JSONObject rule = new JSONObject();
-
-        try {
-            rule.put("id", UUID.randomUUID().toString());
-            rule.put("trigger", trigger);
-            rule.put("reply", reply);
-            rule.put("exact", exact);
-            rules.put(rule);
-            saveRules(rules);
-            Toast.makeText(this, "Regra salva.", Toast.LENGTH_SHORT).show();
-        } catch (Exception ignored) {
+    private String modeLabelShort(String mode) {
+        for (int i = 0; i < MODE_IDS.length; i++) {
+            if (MODE_IDS[i].equals(mode)) {
+                return MODE_LABELS[i].replace(" (recomendado)", "").toUpperCase(Locale.ROOT);
+            }
         }
+        return "INTELIGENTE";
     }
 
-    private void showEditDialog(String id) {
-        JSONObject selected = null;
-        JSONArray rules = loadRules();
-        for (int i = 0; i < rules.length(); i++) {
-            JSONObject rule = rules.optJSONObject(i);
-            if (rule != null && id.equals(rule.optString("id"))) {
-                selected = rule;
-                break;
+    private String detailsLine(JSONObject rule) {
+        StringBuilder sb = new StringBuilder();
+
+        String exclude = rule.optString("exclude", "").trim();
+        if (!exclude.isEmpty()) sb.append("Não responde se tiver: ").append(exclude).append("\n");
+
+        String from = rule.optString("active_from", "").trim();
+        String to = rule.optString("active_to", "").trim();
+        if (!from.isEmpty() && !to.isEmpty()) {
+            sb.append("Horário: ").append(from).append(" às ").append(to).append("\n");
+        }
+
+        int cd = rule.optInt("cooldown_min", 0);
+        if (cd > 0) sb.append("Não repete para o mesmo contato por ").append(cd).append(" min\n");
+
+        return sb.toString().trim();
+    }
+
+    // ------------------------------------------------------------------
+    // Formulário (criar / editar)
+    // ------------------------------------------------------------------
+
+    private final class RuleForm {
+        final LinearLayout box = dialogBox();
+        final EditText trigger = field("Gatilhos (ex.: preço, valor, quanto custa)");
+        final EditText reply = field("Resposta automática");
+        final Spinner mode = new Spinner(RulesActivity.this);
+        final EditText exclude = field("Não responder se tiver (opcional, ex.: cancelar, reclamação)");
+        final EditText from = field("Ativa a partir de (opcional, ex.: 18:00)");
+        final EditText to = field("Ativa até (opcional, ex.: 08:00)");
+        final EditText cooldown = field("Não repetir para o mesmo contato por (minutos, 0 = sempre)");
+        final EditText testMsg = field("Mensagem para testar esta regra");
+        final TextView testResult = text("", 12, Color.rgb(40, 40, 40), false);
+
+        RuleForm(JSONObject r) {
+            reply.setMinLines(3);
+            reply.setGravity(Gravity.TOP);
+            cooldown.setInputType(InputType.TYPE_CLASS_NUMBER);
+
+            ArrayAdapter<String> adapter = new ArrayAdapter<>(
+                    RulesActivity.this,
+                    android.R.layout.simple_spinner_dropdown_item,
+                    MODE_LABELS
+            );
+            mode.setAdapter(adapter);
+
+            box.addView(label("Quando a mensagem tiver…"));
+            box.addView(trigger);
+            box.addView(hint("Vírgula separa sinônimos. Use + para exigir várias palavras "
+                    + "(ex.: plano + mensal). Use * para responder qualquer mensagem "
+                    + "(deixe essa regra por último)."));
+
+            box.addView(label("Responder"));
+            box.addView(reply);
+            box.addView(hint("Para variar o texto, separe as versões com uma linha contendo só ---. "
+                    + "Variáveis: {nome} {saudacao} {hora} {data}"));
+
+            box.addView(label("Tipo de correspondência"));
+            box.addView(mode);
+
+            box.addView(label("Exceções (opcional)"));
+            box.addView(exclude);
+
+            box.addView(label("Horário (opcional)"));
+            box.addView(from);
+            box.addView(to);
+
+            box.addView(label("Anti-repetição (opcional)"));
+            box.addView(cooldown);
+
+            box.addView(label("Testar"));
+            box.addView(testMsg);
+
+            Button testBtn = actionButton("TESTAR ESTA REGRA", false);
+            testBtn.setOnClickListener(v -> runTest());
+            box.addView(testBtn);
+            box.addView(testResult);
+
+            if (r != null) {
+                trigger.setText(r.optString("trigger", ""));
+                reply.setText(r.optString("reply", ""));
+                exclude.setText(r.optString("exclude", ""));
+                from.setText(r.optString("active_from", ""));
+                to.setText(r.optString("active_to", ""));
+                int cd = r.optInt("cooldown_min", 0);
+                cooldown.setText(cd > 0 ? String.valueOf(cd) : "");
+                String m = RuleEngine.modeOf(r);
+                for (int i = 0; i < MODE_IDS.length; i++) {
+                    if (MODE_IDS[i].equals(m)) mode.setSelection(i);
+                }
             }
         }
 
-        if (selected == null) {
+        void runTest() {
+            JSONObject tmp = collect(null, false);
+            if (tmp == null) {
+                testResult.setText("Preencha o gatilho e corrija os campos marcados antes de testar.");
+                return;
+            }
+            String msg = testMsg.getText().toString().trim();
+            if (msg.isEmpty()) {
+                testResult.setText("Digite uma mensagem de cliente para testar.");
+                return;
+            }
+            try {
+                tmp.put("enabled", true);
+            } catch (Exception ignored) {
+            }
+            String why = RuleEngine.blockReason(tmp, msg, RuleEngine.nowMinutes());
+            if (why == null) {
+                String preview = RuleEngine.render(tmp.optString("reply", ""), "Maria Silva");
+                testResult.setText("✅ Esta regra responderia"
+                        + (preview.isEmpty() ? "." : ":\n\n" + preview));
+            } else {
+                testResult.setText("❌ Não responderia: " + why + ".");
+            }
+        }
+
+        /** Monta a regra a partir dos campos. null = inválida. */
+        JSONObject collect(JSONObject base, boolean strict) {
+            String t = trigger.getText().toString().trim();
+            String rp = reply.getText().toString().trim();
+
+            if (RuleMatcher.splitList(t).isEmpty()) {
+                if (strict) trigger.setError("Informe a palavra ou frase.");
+                return null;
+            }
+            if (strict && rp.isEmpty()) {
+                reply.setError("Informe a resposta.");
+                return null;
+            }
+
+            String f = from.getText().toString().trim();
+            String tt = to.getText().toString().trim();
+            if (!f.isEmpty() || !tt.isEmpty()) {
+                if (RuleMatcher.parseMinutes(f) < 0 || RuleMatcher.parseMinutes(tt) < 0) {
+                    if (strict) from.setError("Preencha os dois horários no formato HH:mm (ex.: 08:00).");
+                    return null;
+                }
+            }
+
+            int cd = 0;
+            String cdText = cooldown.getText().toString().trim();
+            if (!cdText.isEmpty()) {
+                try {
+                    cd = Math.max(0, Integer.parseInt(cdText));
+                } catch (Exception e) {
+                    if (strict) cooldown.setError("Use apenas números.");
+                    return null;
+                }
+            }
+
+            try {
+                JSONObject o = base == null ? new JSONObject() : new JSONObject(base.toString());
+                if (!o.has("id")) o.put("id", UUID.randomUUID().toString());
+                String modeId = MODE_IDS[Math.max(0, mode.getSelectedItemPosition())];
+
+                o.put("trigger", t);
+                o.put("reply", rp);
+                o.put("mode", modeId);
+                o.put("exact", RuleMatcher.MODE_EXACT.equals(modeId));
+                putOrRemove(o, "exclude", exclude.getText().toString().trim());
+                putOrRemove(o, "active_from", f.isEmpty() || tt.isEmpty() ? "" : f);
+                putOrRemove(o, "active_to", f.isEmpty() || tt.isEmpty() ? "" : tt);
+                if (cd > 0) o.put("cooldown_min", cd);
+                else o.remove("cooldown_min");
+                return o;
+            } catch (Exception e) {
+                return null;
+            }
+        }
+    }
+
+    private void putOrRemove(JSONObject o, String key, String value) throws Exception {
+        if (value == null || value.isEmpty()) o.remove(key);
+        else o.put(key, value);
+    }
+
+    /** id == null cria uma regra nova. */
+    private void showRuleDialog(String id) {
+        JSONObject existing = id == null ? null : findRule(id);
+        if (id != null && existing == null) {
             Toast.makeText(this, "Regra não encontrada.", Toast.LENGTH_SHORT).show();
             return;
         }
 
-        LinearLayout box = dialogBox();
-        EditText trigger = field("Palavra ou frase");
-        trigger.setText(selected.optString("trigger", ""));
-        box.addView(trigger);
+        RuleForm form = new RuleForm(existing);
 
-        EditText reply = field("Resposta automática");
-        reply.setMinLines(3);
-        reply.setGravity(Gravity.TOP);
-        reply.setText(selected.optString("reply", ""));
-        box.addView(reply);
-
-        CheckBox exact = exactCheck();
-        exact.setChecked(selected.optBoolean("exact", false));
-        box.addView(exact);
+        ScrollView sv = new ScrollView(this);
+        sv.addView(form.box);
 
         AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("Editar regra")
-                .setView(box)
+                .setTitle(existing == null ? "Nova regra" : "Editar regra")
+                .setView(sv)
                 .setNegativeButton("CANCELAR", null)
-                .setPositiveButton("SALVAR ALTERAÇÕES", null)
+                .setPositiveButton(existing == null ? "SALVAR" : "SALVAR ALTERAÇÕES", null)
                 .create();
 
         dialog.setOnShowListener(d -> {
             Button save = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
             save.setOnClickListener(v -> {
-                String newTrigger = trigger.getText().toString().trim();
-                String newReply = reply.getText().toString().trim();
+                JSONObject rule = form.collect(existing, true);
+                if (rule == null) return;
 
-                if (newTrigger.isEmpty()) {
-                    trigger.setError("Informe a palavra ou frase.");
-                    return;
-                }
-                if (newReply.isEmpty()) {
-                    reply.setError("Informe a resposta.");
-                    return;
-                }
-
-                JSONArray updated = loadRules();
-                for (int i = 0; i < updated.length(); i++) {
-                    JSONObject rule = updated.optJSONObject(i);
-                    if (rule == null || !id.equals(rule.optString("id"))) continue;
-                    try {
-                        rule.put("trigger", newTrigger);
-                        rule.put("reply", newReply);
-                        rule.put("exact", exact.isChecked());
-                    } catch (Exception ignored) {
+                JSONArray rules = loadRules();
+                if (existing == null) {
+                    rules.put(rule);
+                } else {
+                    for (int i = 0; i < rules.length(); i++) {
+                        JSONObject r = rules.optJSONObject(i);
+                        if (r != null && id.equals(r.optString("id"))) {
+                            try {
+                                rules.put(i, rule);
+                            } catch (Exception ignored) {
+                            }
+                            break;
+                        }
                     }
-                    break;
                 }
-
-                saveRules(updated);
+                saveRules(rules);
                 dialog.dismiss();
-                Toast.makeText(this, "Regra atualizada.", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this,
+                        existing == null ? "Regra salva." : "Regra atualizada.",
+                        Toast.LENGTH_SHORT).show();
                 renderRules();
             });
         });
 
         dialog.show();
+    }
+
+    // ------------------------------------------------------------------
+    // Simulador
+    // ------------------------------------------------------------------
+
+    private void showSimulator() {
+        LinearLayout box = dialogBox();
+        EditText msg = field("Digite o que o cliente enviaria");
+        TextView result = text("", 13, Color.rgb(40, 40, 40), false);
+        result.setPadding(0, dp(8), 0, dp(8));
+        box.addView(msg);
+        box.addView(result);
+        box.addView(hint("Comandos fixos (teste, revenda, menu) têm prioridade sobre as regras. "
+                + "O anti-repetição por contato não é simulado."));
+
+        ScrollView sv = new ScrollView(this);
+        sv.addView(box);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Testar mensagem")
+                .setView(sv)
+                .setNegativeButton("FECHAR", null)
+                .setPositiveButton("TESTAR", null)
+                .create();
+
+        dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(v -> {
+                    String m = msg.getText().toString().trim();
+                    if (m.isEmpty()) {
+                        msg.setError("Digite uma mensagem.");
+                        return;
+                    }
+                    result.setText(simulate(m));
+                }));
+
+        dialog.show();
+    }
+
+    private String simulate(String message) {
+        JSONArray rules = loadRules();
+        int now = RuleEngine.nowMinutes();
+        StringBuilder out = new StringBuilder();
+        StringBuilder notes = new StringBuilder();
+        boolean found = false;
+
+        for (int i = 0; i < rules.length(); i++) {
+            JSONObject rule = rules.optJSONObject(i);
+            if (rule == null) continue;
+
+            String why = RuleEngine.blockReason(rule, message, now);
+            String trig = rule.optString("trigger", "");
+
+            if (why == null) {
+                if (rule.optString("reply", "").trim().isEmpty()) continue;
+                if (!found) {
+                    found = true;
+                    out.append("✅ Responde a regra ").append(i + 1)
+                            .append(" (").append(trig).append("):\n\n")
+                            .append(RuleEngine.render(rule.optString("reply", ""), "Maria Silva"));
+                } else {
+                    notes.append("• Regra ").append(i + 1).append(" (").append(trig)
+                            .append(") também casa, mas fica atrás por prioridade.\n");
+                }
+            } else if (why.startsWith("bloqueada") || why.startsWith("fora do horário")) {
+                notes.append("• Regra ").append(i + 1).append(" (").append(trig)
+                        .append(") casou, mas está ").append(why).append(".\n");
+            }
+        }
+
+        if (!found) {
+            out.append("❌ Nenhuma regra responderia a essa mensagem.");
+        }
+        if (notes.length() > 0) {
+            out.append("\n\n").append(notes.toString().trim());
+        }
+        return out.toString();
+    }
+
+    // ------------------------------------------------------------------
+    // Modelos prontos
+    // ------------------------------------------------------------------
+
+    private void showTemplates() {
+        final String[] names = new String[TEMPLATES.length];
+        final boolean[] checked = new boolean[TEMPLATES.length];
+        for (int i = 0; i < TEMPLATES.length; i++) names[i] = TEMPLATES[i][0];
+
+        new AlertDialog.Builder(this)
+                .setTitle("Modelos prontos")
+                .setMultiChoiceItems(names, checked, (d, which, isChecked) -> checked[which] = isChecked)
+                .setNegativeButton("CANCELAR", null)
+                .setPositiveButton("ADICIONAR", (d, w) -> {
+                    int added = 0;
+                    JSONArray rules = loadRules();
+                    for (int i = 0; i < TEMPLATES.length; i++) {
+                        if (!checked[i]) continue;
+                        try {
+                            String[] t = TEMPLATES[i];
+                            JSONObject rule = new JSONObject();
+                            rule.put("id", UUID.randomUUID().toString());
+                            rule.put("trigger", t[1]);
+                            rule.put("reply", t[2]);
+                            rule.put("mode", RuleMatcher.MODE_SMART);
+                            rule.put("exact", false);
+                            if (!t[3].isEmpty()) rule.put("cooldown_min", Integer.parseInt(t[3]));
+                            if (!t[4].isEmpty() && !t[5].isEmpty()) {
+                                rule.put("active_from", t[4]);
+                                rule.put("active_to", t[5]);
+                            }
+                            rules.put(rule);
+                            added++;
+                        } catch (Exception ignored) {
+                        }
+                    }
+                    if (added > 0) {
+                        saveRules(rules);
+                        Toast.makeText(this,
+                                added + " regra(s) adicionada(s). Edite os textos com seus dados (valores, PIX…).",
+                                Toast.LENGTH_LONG).show();
+                        renderRules();
+                    }
+                })
+                .show();
+    }
+
+    // ------------------------------------------------------------------
+    // Operações na lista
+    // ------------------------------------------------------------------
+
+    private JSONObject findRule(String id) {
+        JSONArray rules = loadRules();
+        for (int i = 0; i < rules.length(); i++) {
+            JSONObject rule = rules.optJSONObject(i);
+            if (rule != null && id.equals(rule.optString("id"))) return rule;
+        }
+        return null;
     }
 
     private void confirmDelete(String id) {
@@ -373,8 +702,10 @@ public class RulesActivity extends Activity {
         for (int i = 0; i < rules.length(); i++) {
             JSONObject rule = rules.optJSONObject(i);
             if (rule == null || !id.equals(rule.optString("id"))) continue;
-            try { rule.put("enabled", !rule.optBoolean("enabled", true)); }
-            catch (Exception ignored) { }
+            try {
+                rule.put("enabled", !rule.optBoolean("enabled", true));
+            } catch (Exception ignored) {
+            }
             break;
         }
         saveRules(rules);
@@ -389,13 +720,20 @@ public class RulesActivity extends Activity {
             try {
                 JSONObject copy = new JSONObject(rule.toString());
                 copy.put("id", UUID.randomUUID().toString());
-                copy.put("enabled", true);
+                copy.put("enabled", false);
                 copy.put("trigger", rule.optString("trigger") + " (cópia)");
-                rules.put(i + 1, copy);
-                saveRules(rules);
-                Toast.makeText(this, "Regra duplicada. Edite o novo gatilho antes de ativá-la.", Toast.LENGTH_LONG).show();
+                JSONArray updated = new JSONArray();
+                for (int j = 0; j < rules.length(); j++) {
+                    updated.put(rules.opt(j));
+                    if (j == i) updated.put(copy);
+                }
+                saveRules(updated);
+                Toast.makeText(this,
+                        "Regra duplicada e pausada. Edite o gatilho e ative-a.",
+                        Toast.LENGTH_LONG).show();
                 renderRules();
-            } catch (Exception ignored) { }
+            } catch (Exception ignored) {
+            }
             return;
         }
     }
@@ -405,7 +743,10 @@ public class RulesActivity extends Activity {
         int from = -1;
         for (int i = 0; i < rules.length(); i++) {
             JSONObject rule = rules.optJSONObject(i);
-            if (rule != null && id.equals(rule.optString("id"))) { from = i; break; }
+            if (rule != null && id.equals(rule.optString("id"))) {
+                from = i;
+                break;
+            }
         }
         int to = from + direction;
         if (from < 0 || to < 0 || to >= rules.length()) return;
@@ -420,36 +761,27 @@ public class RulesActivity extends Activity {
     }
 
     private JSONArray loadRules() {
-        try {
-            return new JSONArray(
-                    prefs.getString("text_rules", "[]")
-            );
-        } catch (Exception e) {
-            return new JSONArray();
-        }
+        return RuleEngine.load(prefs);
     }
 
     private void saveRules(JSONArray rules) {
         prefs.edit()
-                .putString("text_rules", rules.toString())
+                .putString(RuleEngine.KEY_RULES, rules.toString())
                 .apply();
     }
 
-    private JSONArray loadCategories() {
-        try {
-            return new JSONArray(
-                    prefs.getString("text_categories", "[]")
-            );
-        } catch (Exception e) {
-            return new JSONArray();
-        }
+    // ------------------------------------------------------------------
+    // UI helpers
+    // ------------------------------------------------------------------
+
+    private TextView label(String value) {
+        TextView t = text(value, 13, Color.rgb(20, 20, 20), true);
+        t.setPadding(0, dp(10), 0, 0);
+        return t;
     }
 
-    private CheckBox exactCheck() {
-        CheckBox exact = new CheckBox(this);
-        exact.setText("Responder somente se a mensagem for exatamente igual");
-        exact.setTextColor(Color.rgb(40, 40, 40));
-        return exact;
+    private TextView hint(String value) {
+        return text(value, 11, Color.rgb(100, 100, 100), false);
     }
 
     private LinearLayout dialogBox() {
