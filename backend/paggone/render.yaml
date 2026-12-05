@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: master-responde-paggone
+    runtime: node
+    plan: free
+    rootDir: backend/paggone
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      - key: PAGGPAY_BASE_URL
+        value: https://sandbox-api.paggpay.com/v1
+      - key: PAGGPAY_API_KEY
+        sync: false
+      - key: MASTER_RESPONDE_API_KEY
+        sync: false
+      - key: PAGGPAY_WEBHOOK_SIGNING_SECRET
+        sync: false
+      - key: PAGGPAY_WEBHOOK_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
