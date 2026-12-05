@@ -7,7 +7,9 @@ const API_BASE_URL = (process.env.PAGGPAY_BASE_URL || "https://sandbox-api.paggp
 const APP_API_KEY = process.env.MASTER_RESPONDE_API_KEY;
 const WEBHOOK_SECRET = process.env.PAGGPAY_WEBHOOK_SIGNING_SECRET;
 const WEBHOOK_TOLERANCE_SECONDS = Number(process.env.WEBHOOK_TOLERANCE_SECONDS || 300);
-const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || "";\nconst SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\\/$/, "");\nconst SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || "";
+const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/$/, "");
+const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 function send(res, status, body) {
   const payload = JSON.stringify(body);
@@ -17,8 +19,13 @@ function send(res, status, body) {
 function readBody(req, limit = 64 * 1024) {
   return new Promise((resolve, reject) => {
     let size = 0; const chunks = [];
-    req.on("data", chunk => { size += chunk.length; if (size > limit) { reject(new Error("BODY_TOO_LARGE")); req.destroy(); return; } chunks.push(chunk); });
-    req.on("end", () => resolve(Buffer.concat(chunks))); req.on("error", reject);
+    req.on("data", chunk => {
+      size += chunk.length;
+      if (size > limit) { reject(new Error("BODY_TOO_LARGE")); req.destroy(); return; }
+      chunks.push(chunk);
+    });
+    req.on("end", () => resolve(Buffer.concat(chunks)));
+    req.on("error", reject);
   });
 }
 function authorized(req) {
@@ -29,11 +36,15 @@ function authorized(req) {
 }
 function validWebhookSignature(rawBody, header, version) {
   if (!WEBHOOK_SECRET || typeof header !== "string" || version !== "v1") return false;
-  const parts = Object.fromEntries(header.split(",").map(part => { const i = part.indexOf("="); return i < 0 ? ["",""] : [part.slice(0,i).trim(),part.slice(i+1).trim()]; }));
+  const parts = Object.fromEntries(header.split(",").map(part => {
+    const i = part.indexOf("=");
+    return i < 0 ? ["",""] : [part.slice(0,i).trim(),part.slice(i+1).trim()];
+  }));
   const timestamp = parts.t, signature = parts.v1;
   if (!timestamp || !/^\d+$/.test(timestamp) || !/^[a-f0-9]{64}$/i.test(signature || "")) return false;
   if (Math.abs(Math.floor(Date.now()/1000) - Number(timestamp)) > WEBHOOK_TOLERANCE_SECONDS) return false;
-  const expected = crypto.createHmac("sha256", WEBHOOK_SECRET).update(Buffer.concat([Buffer.from(timestamp+"."),rawBody])).digest("hex");
+  const expected = crypto.createHmac("sha256", WEBHOOK_SECRET)
+    .update(Buffer.concat([Buffer.from(timestamp+"."), rawBody])).digest("hex");
   const a = Buffer.from(expected,"hex"), b = Buffer.from(signature,"hex");
   return a.length === b.length && crypto.timingSafeEqual(a,b);
 }
@@ -62,34 +73,65 @@ async function supabaseInsert(table, rows, onConflict, resolution = "ignore-dupl
 }
 async function paggpayRequest(path, options = {}) {
   if (!API_KEY) throw new Error("PAGGPAY_API_KEY_NOT_CONFIGURED");
-  const response = await fetch(API_BASE_URL+path,{method:options.method||"GET",headers:{"authorization":"Bearer "+API_KEY,"accept":"application/json",...(options.body?{"content-type":"application/json"}:{})},...(options.body?{body:JSON.stringify(options.body)}:{}),signal:AbortSignal.timeout(20000)});
+  const response = await fetch(API_BASE_URL+path,{
+    method:options.method||"GET",
+    headers:{"authorization":"Bearer "+API_KEY,"accept":"application/json",...(options.body?{"content-type":"application/json"}:{})},
+    ...(options.body?{body:JSON.stringify(options.body)}:{}),
+    signal:AbortSignal.timeout(20000)
+  });
   const text = await response.text(); let data;
   try { data = text ? JSON.parse(text) : {}; } catch { throw new Error("PAGGPAY_INVALID_RESPONSE"); }
-  if (!response.ok) { const error = new Error("PAGGPAY_REQUEST_FAILED"); error.status=response.status; error.details=data; throw error; }
+  if (!response.ok) {
+    const error = new Error("PAGGPAY_REQUEST_FAILED");
+    error.status=response.status; error.details=data; throw error;
+  }
   return data;
 }
 const server = http.createServer(async (req,res) => {
-  if (ALLOWED_ORIGIN && req.headers.origin === ALLOWED_ORIGIN) { res.setHeader("access-control-allow-origin",ALLOWED_ORIGIN); res.setHeader("vary","Origin"); res.setHeader("access-control-allow-headers","content-type,x-master-api-key"); res.setHeader("access-control-allow-methods","GET,POST,OPTIONS"); }
+  if (ALLOWED_ORIGIN && req.headers.origin === ALLOWED_ORIGIN) {
+    res.setHeader("access-control-allow-origin",ALLOWED_ORIGIN);
+    res.setHeader("vary","Origin");
+    res.setHeader("access-control-allow-headers","content-type,x-master-api-key");
+    res.setHeader("access-control-allow-methods","GET,POST,OPTIONS");
+  }
   if (req.method==="OPTIONS") return send(res,200,{ok:true});
   const url = new URL(req.url,"http://localhost");
-  if (req.method==="GET" && url.pathname==="/health") return send(res,200,{status:"ok",service:"master-responde-paggone",environment:API_BASE_URL.includes("sandbox")?"sandbox":"production"});
+  if (req.method==="GET" && url.pathname==="/health")
+    return send(res,200,{status:"ok",service:"master-responde-paggone",environment:API_BASE_URL.includes("sandbox")?"sandbox":"production"});
+
   if (req.method==="POST" && url.pathname==="/webhooks/paggone") {
     try {
       const raw=await readBody(req);
-      if (!validWebhookSignature(raw,req.headers["x-paggpay-webhook-signature"],req.headers["x-paggpay-webhook-signature-version"])) return send(res,401,{error:"invalid_webhook_signature"});
-      let event; try { event=JSON.parse(raw.toString("utf8")); } catch { return send(res,400,{error:"invalid_json"}); }
-      // Etapa inicial: validação e ACK. Persistência, deduplicação e acionamento de fluxos
-      // dependem da configuração do banco e do vínculo pagamento -> cliente/fluxo.
-      return send(res,200,{received:true,event_id:event.id||null,event:event.event||null,processing:"not_configured"});
-    } catch(error) { return send(res,error.message==="BODY_TOO_LARGE"?413:500,{error:"webhook_processing_error"}); }
+      if (!validWebhookSignature(raw,req.headers["x-paggpay-webhook-signature"],req.headers["x-paggpay-webhook-signature-version"]))
+        return send(res,401,{error:"invalid_webhook_signature"});
+      let event;
+      try { event=JSON.parse(raw.toString("utf8")); }
+      catch { return send(res,400,{error:"invalid_json"}); }
+      const eventId = typeof event.id === "string" && event.id.trim()
+        ? event.id.trim()
+        : crypto.createHash("sha256").update(raw).digest("hex");
+      const eventType = typeof event.type === "string" ? event.type :
+        (typeof event.event === "string" ? event.event : "unknown");
+      await supabaseInsert("paggone_webhook_events", [{
+        provider_event_id: eventId,
+        event_type: eventType,
+        payload: event
+      }], "provider_event_id", "ignore-duplicates");
+      return send(res,200,{received:true,event_id:eventId,event:eventType,persisted:true});
+    } catch(error) {
+      return send(res,error.message==="BODY_TOO_LARGE"?413:500,{error:"webhook_processing_error"});
+    }
   }
+
   if (req.method==="POST" && url.pathname==="/api/pix") {
     if (!authorized(req)) return send(res,401,{error:"unauthorized"});
     try {
       const raw=await readBody(req); let input;
-      try { input=JSON.parse(raw.toString("utf8")); } catch { return send(res,400,{error:"invalid_json"}); }
+      try { input=JSON.parse(raw.toString("utf8")); }
+      catch { return send(res,400,{error:"invalid_json"}); }
       const value=Number(input.value);
-      if (!Number.isSafeInteger(value)||value<1) return send(res,422,{error:"value_must_be_positive_integer_in_cents"});
+      if (!Number.isSafeInteger(value)||value<1)
+        return send(res,422,{error:"value_must_be_positive_integer_in_cents"});
       const payload={value,currency_code:"BRL",
         ...(typeof input.reference_id==="string"&&input.reference_id.trim()?{reference_id:input.reference_id.trim().slice(0,120)}:{}),
         ...(typeof input.description==="string"&&input.description.trim()?{description:input.description.trim().slice(0,255)}:{}),
@@ -112,8 +154,11 @@ const server = http.createServer(async (req,res) => {
         }], "provider_payment_id", "merge-duplicates");
       }
       return send(res,201,providerResponse);
-    } catch(error) { return send(res,502,{error:error.message,provider_status:error.status||null,provider_details:error.details||null}); }
+    } catch(error) {
+      return send(res,502,{error:error.message,provider_status:error.status||null,provider_details:error.details||null});
+    }
   }
+
   const pixMatch=url.pathname.match(/^\/api\/pix\/([A-Za-z0-9_-]+)$/);
   if (req.method==="GET"&&pixMatch) {
     if (!authorized(req)) return send(res,401,{error:"unauthorized"});
