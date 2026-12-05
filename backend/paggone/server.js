@@ -47,7 +47,7 @@ async function paggpayRequest(path, options = {}) {
 }
 const server = http.createServer(async (req,res) => {
   if (ALLOWED_ORIGIN && req.headers.origin === ALLOWED_ORIGIN) { res.setHeader("access-control-allow-origin",ALLOWED_ORIGIN); res.setHeader("vary","Origin"); res.setHeader("access-control-allow-headers","content-type,x-master-api-key"); res.setHeader("access-control-allow-methods","GET,POST,OPTIONS"); }
-  if (req.method==="OPTIONS") return send(res,204,{});
+  if (req.method==="OPTIONS") return send(res,200,{ok:true});
   const url = new URL(req.url,"http://localhost");
   if (req.method==="GET" && url.pathname==="/health") return send(res,200,{status:"ok",service:"master-responde-paggone",environment:API_BASE_URL.includes("sandbox")?"sandbox":"production"});
   if (req.method==="POST" && url.pathname==="/webhooks/paggone") {
