@@ -7,7 +7,7 @@ const API_BASE_URL = (process.env.PAGGPAY_BASE_URL || "https://sandbox-api.paggp
 const APP_API_KEY = process.env.MASTER_RESPONDE_API_KEY;
 const WEBHOOK_SECRET = process.env.PAGGPAY_WEBHOOK_SIGNING_SECRET;
 const WEBHOOK_TOLERANCE_SECONDS = Number(process.env.WEBHOOK_TOLERANCE_SECONDS || 300);
-const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || "";
+const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || "";\nconst SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\\/$/, "");\nconst SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 function send(res, status, body) {
   const payload = JSON.stringify(body);
@@ -36,6 +36,29 @@ function validWebhookSignature(rawBody, header, version) {
   const expected = crypto.createHmac("sha256", WEBHOOK_SECRET).update(Buffer.concat([Buffer.from(timestamp+"."),rawBody])).digest("hex");
   const a = Buffer.from(expected,"hex"), b = Buffer.from(signature,"hex");
   return a.length === b.length && crypto.timingSafeEqual(a,b);
+}
+async function supabaseInsert(table, rows, onConflict, resolution = "ignore-duplicates") {
+  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) throw new Error("SUPABASE_NOT_CONFIGURED");
+  const url = new URL(SUPABASE_URL + "/rest/v1/" + table);
+  if (onConflict) url.searchParams.set("on_conflict", onConflict);
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      "apikey": SUPABASE_SERVICE_ROLE_KEY,
+      "authorization": "Bearer " + SUPABASE_SERVICE_ROLE_KEY,
+      "content-type": "application/json",
+      "prefer": "resolution=" + resolution + ",return=minimal"
+    },
+    body: JSON.stringify(rows),
+    signal: AbortSignal.timeout(15000)
+  });
+  if (!response.ok) {
+    const detail = await response.text();
+    const error = new Error("SUPABASE_WRITE_FAILED");
+    error.status = response.status;
+    error.details = detail.slice(0, 500);
+    throw error;
+  }
 }
 async function paggpayRequest(path, options = {}) {
   if (!API_KEY) throw new Error("PAGGPAY_API_KEY_NOT_CONFIGURED");
@@ -74,7 +97,21 @@ const server = http.createServer(async (req,res) => {
         ...(typeof input.payer_email==="string"&&input.payer_email.trim()?{payer_email:input.payer_email.trim().slice(0,254)}:{}),
         ...(typeof input.payer_phone==="string"&&input.payer_phone.trim()?{payer_phone:input.payer_phone.trim().slice(0,30)}:{}),
         ...(process.env.PAGGPAY_WEBHOOK_URL?{webhook_url:process.env.PAGGPAY_WEBHOOK_URL}:{})};
-      return send(res,201,await paggpayRequest("/pix",{method:"POST",body:payload}));
+      const providerResponse = await paggpayRequest("/pix",{method:"POST",body:payload});
+      const providerPaymentId = providerResponse && (
+        providerResponse.id || providerResponse.data?.id || providerResponse.pix?.id
+      );
+      if (typeof providerPaymentId === "string" && providerPaymentId.trim()) {
+        await supabaseInsert("paggone_payments", [{
+          provider_payment_id: providerPaymentId.trim(),
+          reference_id: payload.reference_id || null,
+          amount_cents: value,
+          currency: "BRL",
+          status: "pending",
+          provider_payload: providerResponse
+        }], "provider_payment_id", "merge-duplicates");
+      }
+      return send(res,201,providerResponse);
     } catch(error) { return send(res,502,{error:error.message,provider_status:error.status||null,provider_details:error.details||null}); }
   }
   const pixMatch=url.pathname.match(/^\/api\/pix\/([A-Za-z0-9_-]+)$/);
