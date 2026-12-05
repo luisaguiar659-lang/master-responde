@@ -151,7 +151,7 @@ const server = http.createServer(async (req,res) => {
           currency: "BRL",
           status: "pending",
           provider_payload: providerResponse
-        }], "provider_payment_id", "merge-duplicates");
+        }], "provider_payment_id", "ignore-duplicates");
       }
       return send(res,201,providerResponse);
     } catch(error) {
