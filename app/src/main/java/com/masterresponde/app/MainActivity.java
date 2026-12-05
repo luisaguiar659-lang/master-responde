@@ -231,7 +231,6 @@ public class MainActivity extends Activity {
 
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
 
-        buildBottomNavigation(root);
 
         shell.addView(root, new FrameLayout.LayoutParams(-1, -1));
         buildDrawer(shell);
@@ -376,9 +375,12 @@ public class MainActivity extends Activity {
                 launchFromMenu(new Intent(this, StvPlusActivity.class)));
         drawerShortcut(shortcuts, "play", ORANGE, "GERAR\nTESTE", false, () ->
                 confirmGenerateTest("MasterFlix", MasterflixActivity.class, true));
-        drawerShortcut(shortcuts, "person_add", GREEN, "NOVA\nREVENDA", false, () ->
-                launchFromMenu(new Intent(this, ResellersActivity.class)));
         shortcutsBox.addView(shortcuts, new LinearLayout.LayoutParams(-1, dp(88)));
+
+        // Atendimento
+        LinearLayout attendance = drawerBox("robot", ORANGE, "ATENDIMENTO", CYAN);
+        drawerLink(attendance, "Atendimentos", "robot", CYAN, () ->
+                launchFromMenu(new Intent(this, ConversationInboxActivity.class)));
 
         // Módulos
         LinearLayout modules = drawerBox("layers", ORANGE, "MÓDULOS", CYAN);
@@ -590,13 +592,11 @@ public class MainActivity extends Activity {
         statusBox.addView(sectionHeader("pulse", CYAN, "STATUS DO SISTEMA", ""));
         LinearLayout statusRow = new LinearLayout(this);
         statusRow.setOrientation(LinearLayout.HORIZONTAL);
-        waChip = addStatusCard(statusRow, "whatsapp", GREEN, "WhatsApp Business", GREEN, this::openNotificationAccess);
-        masterflixChip = addStatusCard(statusRow, "play", ORANGE, "MasterFlix", ORANGE,
-                () -> startActivity(new Intent(this, MasterflixActivity.class)));
-        stvChip = addStatusCard(statusRow, "stv", PURPLE, "STV+", PURPLE,
-                () -> startActivity(new Intent(this, StvPlusActivity.class)));
+        waChip = addStatusCard(statusRow, "whatsapp", GREEN, "WhatsApp Business", GREEN, null);
+        masterflixChip = addStatusCard(statusRow, "play", ORANGE, "MasterFlix", ORANGE, null);
+        stvChip = addStatusCard(statusRow, "stv", PURPLE, "STV+", PURPLE, null);
         botChip = addStatusCard(statusRow, "robot", CYAN, "BOT", BLUE, null);
-        engineChip = addStatusCard(statusRow, "layers", YELLOW, "2º Plano", YELLOW, this::openNotificationAccess);
+        engineChip = addStatusCard(statusRow, "layers", YELLOW, "2º Plano", YELLOW, null);
         statusBox.addView(statusRow, lp(-1, -2, 0, dp(8), 0, 0));
         content.addView(statusBox, lp(-1, -2, 0, 0, 0, dp(10)));
 
@@ -626,24 +626,6 @@ public class MainActivity extends Activity {
         activityRow.addView(perfBox, perfLp);
 
         content.addView(activityRow, lp(-1, -2, 0, 0, 0, dp(10)));
-
-        // ---- Acesso rápido ----
-        LinearLayout quickBox = sectionBox();
-        quickBox.addView(sectionHeader("rocket", CYAN, "ACESSO RÁPIDO", ""));
-        LinearLayout quickRow = new LinearLayout(this);
-        quickRow.setOrientation(LinearLayout.HORIZONTAL);
-        addQuick(quickRow, "play", BLUE, "Gerar Teste\nMasterFlix",
-                () -> confirmGenerateTest("MasterFlix", MasterflixActivity.class, false));
-        addQuick(quickRow, "play", PURPLE, "Gerar Teste\nSTV+",
-                () -> confirmGenerateTest("STV+", StvPlusActivity.class, false));
-        addQuick(quickRow, "person_add", ORANGE, "Cadastrar\nRevenda",
-                () -> startActivity(new Intent(this, ResellersActivity.class)));
-        addQuick(quickRow, "people", CYAN, "Clientes\nAtivos",
-                () -> startActivity(new Intent(this, EventHistoryActivity.class)));
-        addQuick(quickRow, "gear", BLUE, "Configurações\ndo BOT",
-                () -> startActivity(new Intent(this, AppSettingsActivity.class)));
-        quickBox.addView(quickRow, lp(-1, dp(84), 0, dp(8), 0, 0));
-        content.addView(quickBox, lp(-1, -2, 0, 0, 0, dp(10)));
 
         // ---- Resumo + gráfico ----
         LinearLayout bottomRow = new LinearLayout(this);
