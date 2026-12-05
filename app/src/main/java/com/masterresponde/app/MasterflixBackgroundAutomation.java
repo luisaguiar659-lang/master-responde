@@ -15,6 +15,8 @@ import org.json.JSONObject;
 
 import java.text.Normalizer;
 import java.util.Locale;
+import java.util.HashSet;
+import java.util.Set;
 
 public class MasterflixBackgroundAutomation {
 
@@ -24,9 +26,10 @@ public class MasterflixBackgroundAutomation {
     private static final Object LOCK =
             new Object();
 
-    private static MasterflixBackgroundAutomation current;
+    private static final Set<MasterflixBackgroundAutomation> RUNNING = new HashSet<>();
 
     private final Context context;
+    private final Context replyContext;
     private final Notification whatsappNotification;
     private final SharedPreferences prefs;
     private final Handler handler =
@@ -36,6 +39,8 @@ public class MasterflixBackgroundAutomation {
 
     private boolean finished = false;
     private boolean dashboardSeen = false;
+    // Impede que múltiplos callbacks de navegação agendem buscas simultâneas.
+    private boolean productSearchScheduled = false;
     private int productAttempts = 0;
     private int copyAttempts = 0;
     private int captureAttempts = 0;
@@ -47,6 +52,7 @@ public class MasterflixBackgroundAutomation {
             Notification notification,
             SharedPreferences prefs
     ) {
+        this.replyContext = context;
         this.context =
                 context.getApplicationContext();
 
@@ -59,7 +65,7 @@ public class MasterflixBackgroundAutomation {
 
     public static boolean isRunning() {
         synchronized (LOCK) {
-            return current != null && !current.finished;
+            return !RUNNING.isEmpty();
         }
     }
 
@@ -69,22 +75,10 @@ public class MasterflixBackgroundAutomation {
             SharedPreferences prefs
     ) {
         synchronized (LOCK) {
-            if (current != null
-                    && !current.finished) {
-                return false;
-            }
-
-            current =
-                    new MasterflixBackgroundAutomation(
-                            context,
-                            notification,
-                            prefs
-                    );
-
-            current.handler.post(
-                    current::createAndStart
-            );
-
+            if (context == null || notification == null || prefs == null) return false;
+            MasterflixBackgroundAutomation task = new MasterflixBackgroundAutomation(context, notification, prefs);
+            RUNNING.add(task);
+            task.handler.post(task::createAndStart);
             return true;
         }
     }
@@ -170,7 +164,7 @@ public class MasterflixBackgroundAutomation {
                             inspectForSessionTimeout();
                         }
                     },
-                    12000L
+                    45000L
             );
 
         } catch (Throwable e) {
@@ -211,7 +205,10 @@ public class MasterflixBackgroundAutomation {
                                 "Teste: sessão MASTERFLIX ativa"
                         );
 
-                        if (productAttempts == 0) {
+                        if (!productSearchScheduled) {
+                            // Marcar antes de agendar: onPageFinished e
+                            // doUpdateVisitedHistory podem chegar em sequência.
+                            productSearchScheduled = true;
                             handler.postDelayed(
                                     this::findAndClickProduct,
                                     1200L
@@ -393,20 +390,19 @@ public class MasterflixBackgroundAutomation {
                             );
 
                     if ("clicked".equals(result)) {
-                        updateStatus(
-                                "Teste: produto localizado e acionado"
-                        );
-
+                        EventLog.add(context, "ETAPA", "MasterFlix",
+                                "Clique no produto de teste executado",
+                                "Aguardando o painel disponibilizar a ação COPIAR");
+                        updateStatus("Teste: produto acionado; aguardando geração no painel");
                         installCopyHook();
-
-                        handler.postDelayed(
-                                this::findAndClickCopy,
-                                900L
-                        );
-
+                        copyAttempts = 0;
+                        handler.postDelayed(this::findAndClickCopy, 350L);
                         return;
                     }
 
+                    EventLog.add(context, "ETAPA", "MasterFlix",
+                            "Produto ainda não localizado na tentativa " + productAttempts,
+                            "A busca continuará");
                     if (productAttempts < 35) {
                         updateStatus(
                                 "Teste: procurando produto no MASTERFLIX"
@@ -494,208 +490,112 @@ public class MasterflixBackgroundAutomation {
     }
 
     private void findAndClickCopy() {
-        if (finished
-                || webView == null) {
-            return;
-        }
-
+        if (finished || webView == null) return;
         copyAttempts++;
-
         installCopyHook();
 
+        // Mesmo seletor usado pelo fluxo STV+: considera primeiro os
+        // controles reais e escolhe o menor botão COPIAR visível.
         String script =
-                "(function(){" +
-                        "function n(v){" +
-                        "return (v||'').replace(/\\s+/g,' ').trim().toUpperCase();" +
-                        "}" +
+                "(function(){"
+                + "var a=Array.from(document.querySelectorAll('button,a,[role=button],*'))"
+                + ".filter(function(e){return (e.offsetWidth||e.offsetHeight||e.getClientRects().length)"
+                + "&&(e.innerText||e.textContent||'').trim().toUpperCase()==='COPIAR';});"
+                + "if(a.length){"
+                + "a.sort(function(x,y){return (x.innerText||x.textContent||'').length-(y.innerText||y.textContent||'').length;});"
+                + "var e=a[0].closest('button,a,[role=button]')||a[0];"
+                + "try{e.scrollIntoView({block:'center'});}catch(x){}"
+                + "e.click();return 'clicked';"
+                + "}"
+                + "window.scrollBy(0,600);return 'scroll';"
+                + "})();";
 
-                        "var all=document.querySelectorAll('body *');" +
-                        "var copy=null;" +
-
-                        "for(var i=0;i<all.length;i++){" +
-                        "var el=all[i];" +
-                        "if(n(el.innerText||el.textContent)==='COPIAR'){" +
-                        "copy=el;" +
-                        "break;" +
-                        "}" +
-                        "}" +
-
-                        "if(copy){" +
-                        "try{" +
-                        "copy.scrollIntoView({behavior:'auto',block:'center'});" +
-                        "}catch(e){}" +
-
-                        "var clickable=copy.closest(" +
-                        "'button,a,[role=button],[tabindex]'" +
-                        ")||copy;" +
-
-                        "try{" +
-                        "clickable.click();" +
-                        "return 'clicked';" +
-                        "}catch(e){" +
-                        "try{" +
-                        "copy.dispatchEvent(new MouseEvent(" +
-                        "'click',{bubbles:true,cancelable:true,view:window}" +
-                        "));" +
-                        "return 'clicked';" +
-                        "}catch(e2){" +
-                        "return 'error';" +
-                        "}" +
-                        "}" +
-                        "}" +
-
-                        // Mesmo sem janela visível, força todos os
-                        // contêineres roláveis para baixo.
-                        "try{window.scrollBy(0,700);}catch(e){}" +
-                        "var nodes=document.querySelectorAll('body *');" +
-
-                        "for(var j=0;j<nodes.length;j++){" +
-                        "var x=nodes[j];" +
-                        "try{" +
-                        "if(x.scrollHeight>x.clientHeight+40){" +
-                        "var step=Math.max(400,Math.floor(x.clientHeight*0.85));" +
-                        "x.scrollTop=Math.min(x.scrollHeight,x.scrollTop+step);" +
-                        "}" +
-                        "}catch(e){}" +
-                        "}" +
-
-                        "return 'scrolled';" +
-                        "})();";
-
-        webView.evaluateJavascript(
-                script,
-                value -> {
-                    String result =
-                            decodeJavascriptString(
-                                    value
-                            );
-
-                    if ("clicked".equals(result)) {
-                        updateStatus(
-                                "Teste: COPIAR acionado em segundo plano"
-                        );
-
-                        captureAttempts = 0;
-
-                        handler.postDelayed(
-                                this::waitForCapturedText,
-                                350L
-                        );
-
-                        return;
-                    }
-
-                    if (copyAttempts < 70) {
-                        updateStatus(
-                                "Teste: descendo até o botão COPIAR"
-                        );
-
-                        handler.postDelayed(
-                                this::findAndClickCopy,
-                                420L
-                        );
-
-                    } else {
-                        extractDetailsFromDom();
-                    }
+        webView.evaluateJavascript(script, value -> {
+            String result = decodeJavascriptString(value);
+            if ("clicked".equals(result)) {
+                EventLog.add(context, "ETAPA", "MasterFlix",
+                        "Botão COPIAR encontrado e acionado",
+                        "Aguardando conteúdo completo do teste");
+                updateStatus("Teste: COPIAR acionado em segundo plano");
+                captureAttempts = 0;
+                handler.postDelayed(this::waitForCapturedText, 350L);
+            } else if (copyAttempts < 25) {
+                if (copyAttempts == 1 || copyAttempts % 5 == 0) {
+                    EventLog.add(context, "ETAPA", "MasterFlix",
+                            "Botão COPIAR ainda não disponível; verificação " + copyAttempts,
+                            "Painel ainda não apresentou o resultado");
                 }
-        );
+                handler.postDelayed(this::findAndClickCopy, 500L);
+            } else {
+                EventLog.add(context, "ETAPA", "MasterFlix",
+                        "Botão COPIAR não apareceu após as verificações",
+                        "Tentando extrair o resultado diretamente da tela");
+                extractDetailsFromDom();
+            }
+        });
     }
 
     private void waitForCapturedText() {
         if (finished) return;
 
         captureAttempts++;
+        String value = capturedCopyText == null ? "" : capturedCopyText.trim();
 
-        String value =
-                capturedCopyText == null
-                        ? ""
-                        : capturedCopyText.trim();
-
-        if (!value.isEmpty()) {
-            if (isValidGeneratedTest(value)) {
-                success(value);
-            } else {
-                extractDetailsFromDom();
-            }
-
+        // Alguns painéis escrevem no clipboard nativo sem chamar
+        // navigator.clipboard.writeText dentro do WebView.
+        if (isValidGeneratedTest(value)) {
+            EventLog.add(context, "ETAPA", "MasterFlix",
+                    "Conteúdo completo capturado pelo clipboard",
+                    "Resultado validado");
+            success(value);
             return;
         }
 
-        if (captureAttempts < 18) {
-            handler.postDelayed(
-                    this::waitForCapturedText,
-                    300L
-            );
+        // Não aborta ao capturar um toast/texto intermediário.
+        // Aguarda o conteúdo final, como faz o fluxo manual do Masterflix.
+        if (captureAttempts < 24) {
+            handler.postDelayed(this::waitForCapturedText, 350L);
         } else {
             extractDetailsFromDom();
         }
     }
 
     private void extractDetailsFromDom() {
-        if (finished
-                || webView == null) {
-            return;
-        }
+        if (finished || webView == null) return;
 
-        updateStatus(
-                "Teste: lendo Detalhes do Cliente"
-        );
+        updateStatus("Teste: lendo resultado do painel");
 
+        // O painel pode renderizar os dados em DIVs comuns, sem usar
+        // textarea, input, pre ou code. Seleciona o menor bloco visível
+        // que contenha URL, usuário e senha para evitar capturar a página inteira.
         String script =
-                "(function(){" +
-                        "var all=document.querySelectorAll('body *');" +
-                        "var best='';" +
+                "(function(){"
+                        + "function valid(s){var t=(s||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase();"
+                        + "return (t.indexOf('http://')>=0||t.indexOf('https://')>=0)"
+                        + "&&(t.indexOf('usuario')>=0||t.indexOf('username')>=0||t.indexOf('user:')>=0||t.indexOf('login:')>=0)"
+                        + "&&(t.indexOf('senha')>=0||t.indexOf('password')>=0||t.indexOf('pass:')>=0);}"
+                        + "var a=Array.from(document.querySelectorAll('body *')).filter(function(e){return e.offsetWidth||e.offsetHeight||e.getClientRects().length;})"
+                        + ".map(function(e){return (e.innerText||e.textContent||'').trim();}).filter(function(t){return t.length>10&&valid(t);});"
+                        + "a.sort(function(x,y){return x.length-y.length;});if(a.length)return a[0];"
+                        + "var b=Array.from(document.querySelectorAll('textarea,input,pre,code,[contenteditable=true]'))"
+                        + ".map(function(e){return (e.value||e.innerText||e.textContent||'').trim();}).filter(valid);"
+                        + "b.sort(function(x,y){return x.length-y.length;});return b[0]||'';"
+                        + "})();";
 
-                        "for(var i=0;i<all.length;i++){" +
-                        "var text=(all[i].innerText||all[i].textContent||'').trim();" +
-                        "if(!text)continue;" +
-
-                        "var low=text.toLowerCase();" +
-
-                        "var hasM3u=" +
-                        "low.indexOf('m3u')!==-1" +
-                        "||low.indexOf('get.php')!==-1;" +
-
-                        "var hasUser=" +
-                        "low.indexOf('usuario')!==-1" +
-                        "||low.indexOf('usuário')!==-1" +
-                        "||low.indexOf('username=')!==-1;" +
-
-                        "var hasPass=" +
-                        "low.indexOf('senha')!==-1" +
-                        "||low.indexOf('password=')!==-1;" +
-
-                        "if(hasM3u&&hasUser&&hasPass){" +
-                        "if(!best||text.length<best.length){" +
-                        "best=text;" +
-                        "}" +
-                        "}" +
-                        "}" +
-
-                        "return best;" +
-                        "})();";
-
-        webView.evaluateJavascript(
-                script,
-                value -> {
-                    String text =
-                            decodeJavascriptString(
-                                    value
-                            ).trim();
-
-                    if (!text.isEmpty()
-                            && isValidGeneratedTest(text)) {
-
-                        success(text);
-
-                    } else {
-                        fail(
-                                "Não consegui capturar o conteúdo completo do teste."
-                        );
-                    }
-                }
-        );
+        webView.evaluateJavascript(script, value -> {
+            String text = decodeJavascriptString(value).trim();
+            if (isValidGeneratedTest(text)) {
+                EventLog.add(context, "ETAPA", "MasterFlix",
+                        "Conteúdo completo encontrado diretamente na tela",
+                        "Resultado validado");
+                success(text);
+            } else {
+                EventLog.add(context, "ETAPA", "MasterFlix",
+                        "Resultado não encontrado no clipboard nem na tela",
+                        "A geração não foi confirmada nesta execução");
+                fail("Não consegui capturar o conteúdo completo do teste.");
+            }
+        });
     }
 
     private boolean isValidGeneratedTest(
@@ -713,24 +613,23 @@ public class MasterflixBackgroundAutomation {
                 normalized.contains("http://")
                         || normalized.contains("https://");
 
+        // Igual ao critério funcional do STV+: o resultado precisa
+        // conter URL, usuário e senha. Não exige "m3u/get.php",
+        // pois o painel pode entregar os dados em formato Xtream.
         boolean hasUser =
                 normalized.contains("usuario")
-                        || normalized.contains("username=")
-                        || normalized.contains("user:");
+                        || normalized.contains("username")
+                        || normalized.contains("user:")
+                        || normalized.contains("login:");
 
         boolean hasPass =
                 normalized.contains("senha")
-                        || normalized.contains("password=")
+                        || normalized.contains("password")
                         || normalized.contains("pass:");
-
-        boolean hasM3u =
-                normalized.contains("m3u")
-                        || normalized.contains("get.php");
 
         return hasUrl
                 && hasUser
-                && hasPass
-                && hasM3u;
+                && hasPass;
     }
 
     private void success(
@@ -741,12 +640,14 @@ public class MasterflixBackgroundAutomation {
         finished =
                 true;
 
-        boolean sent =
-                WhatsAppReply.send(
-                        context,
-                        whatsappNotification,
-                        fullContent
-                );
+        boolean sent = MessageSettings.send(
+                replyContext,
+                whatsappNotification,
+                prefs,
+                MessageSettings.MSG_MASTERFLIX_TEST_SUCCESS,
+                MessageSettings.DEFAULT_MASTERFLIX_TEST_SUCCESS,
+                MessageSettings.variables("RESULTADO", fullContent)
+        );
 
         EventLog.add(
                 context,
@@ -769,14 +670,7 @@ public class MasterflixBackgroundAutomation {
                 )
                 .apply();
 
-        TestTaskBridge.complete();
-
-        // Finaliza também o pending persistido. Sem isso, o
-        // NotificationAccessService entende que o teste ainda está pendente
-        // e reinicia o motor após o cleanup, gerando testes em sequência.
-        BackgroundRuntime.clearTestPending(prefs);
-
-        cleanup();
+cleanup();
     }
 
     private void fail(
@@ -803,21 +697,14 @@ public class MasterflixBackgroundAutomation {
                 .apply();
 
         MessageSettings.send(
-                context,
+                replyContext,
                 whatsappNotification,
                 prefs,
                 MessageSettings.MSG_MASTERFLIX_BACKGROUND_FAIL,
                 MessageSettings.DEFAULT_MASTERFLIX_BACKGROUND_FAIL
         );
 
-        TestTaskBridge.complete();
-
-        // Finaliza também o pending persistido. Sem isso, o
-        // NotificationAccessService entende que o teste ainda está pendente
-        // e reinicia o motor após o cleanup, gerando testes em sequência.
-        BackgroundRuntime.clearTestPending(prefs);
-
-        cleanup();
+cleanup();
     }
 
     private void cleanup() {
@@ -843,11 +730,8 @@ public class MasterflixBackgroundAutomation {
                     }
 
                     synchronized (LOCK) {
-                        if (current == this) {
-                            current = null;
-                        }
+                        RUNNING.remove(this);
                     }
-                    TestAutomationQueue.onMasterflixFinished();
                 }
         );
     }

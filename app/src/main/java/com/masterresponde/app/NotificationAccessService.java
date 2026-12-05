@@ -138,16 +138,15 @@ public class NotificationAccessService extends NotificationListenerService {
                 true
         );
 
+        // Uma única recuperação ao conectar. Repetir a varredura em vários
+        // temporizadores pode abrir WebViews concorrentes para a mesma tarefa
+        // pendente e disputar as notificações do contato.
         SharedPreferences timingPrefs = getSharedPreferences("master_responde", MODE_PRIVATE);
-        handler.postDelayed(this::recoverPendingAutomations,
-                AutomationTiming.getMilliseconds(timingPrefs, AutomationTiming.KEY_LISTENER_RECOVERY_1_MS,
+        handler.removeCallbacks(recoverPendingRunnable);
+        handler.postDelayed(recoverPendingRunnable,
+                AutomationTiming.getMilliseconds(timingPrefs,
+                        AutomationTiming.KEY_LISTENER_RECOVERY_1_MS,
                         AutomationTiming.DEFAULT_LISTENER_RECOVERY_1_MS));
-        handler.postDelayed(this::recoverPendingAutomations,
-                AutomationTiming.getMilliseconds(timingPrefs, AutomationTiming.KEY_LISTENER_RECOVERY_2_MS,
-                        AutomationTiming.DEFAULT_LISTENER_RECOVERY_2_MS));
-        handler.postDelayed(this::recoverPendingAutomations,
-                AutomationTiming.getMilliseconds(timingPrefs, AutomationTiming.KEY_LISTENER_RECOVERY_3_MS,
-                        AutomationTiming.DEFAULT_LISTENER_RECOVERY_3_MS));
     }
 
     @Override
@@ -282,14 +281,6 @@ public class NotificationAccessService extends NotificationListenerService {
         boolean isGroup =
                 isGroupNotification(notification);
 
-        if (!isGroup
-                && recoverPendingForCurrentNotification(
-                notification,
-                prefs
-        )) {
-            return;
-        }
-
         if (isGroup) {
             handleGroupNotification(
                     sbn,
@@ -306,20 +297,21 @@ public class NotificationAccessService extends NotificationListenerService {
                         sbn.getPostTime()
                 );
 
+        // Uma notificação com mensagem nova deve ser roteada normalmente.
+        // A recuperação de pendências só pode ocorrer em callbacks sem mensagem
+        // nova; caso contrário, um teste MASTERFLIX em andamento engole a opção
+        // seguinte (por exemplo, o pedido STV+) do mesmo contato.
+        if (privateMessages.isEmpty()
+                && recoverPendingForCurrentNotification(notification, prefs)) {
+            return;
+        }
+
+        // Filtro de eco amplo removido: mensagens novas não são descartadas por janela temporal.
         if (!privateMessages.isEmpty()) {
             for (PrivateMessage message : privateMessages) {
-                // No MessagingStyle, remetente vazio normalmente representa
-                // mensagem enviada pelo próprio usuário/aparelho. Durante uma
-                // janela curta após o bot responder, ignore essas saídas sem
-                // bloquear mensagens novas do contato.
-                if (message.senderKey.isEmpty()
-                        && WhatsAppReply.hasRecentOutgoing(
-                        this,
-                        notification
-                )) {
-                    continue;
-                }
-
+                // Não descartar mensagens por remetente vazio ou por horário
+                // de resposta recente. handlePrivate aplica somente a comparação
+                // exata do conteúdo com uma resposta realmente enviada pelo bot.
                 handlePrivate(
                         notification,
                         notificationKey,
@@ -1574,16 +1566,12 @@ public class NotificationAccessService extends NotificationListenerService {
         SharedPreferences stvPrefs =
                 getSharedPreferences("master_responde_stv", MODE_PRIVATE);
 
-        if (handlePendingStvResellerFlow(
-                notification,
-                resellerContactKey,
-                incoming,
-                stvPrefs
-        )) {
-            return;
-        }
-
+        // Processa comandos e regras explícitos ANTES de retomar fluxos de
+        // revenda pendentes. Um estado WAITING_EMAIL/SEARCHING antigo não pode
+        // engolir os gatilhos válidos "1", "2", "3", "4" nem regras privadas.
         if (isNewStvResellerRequest(incoming)) {
+            EventLog.add(this, "GATILHO IDENTIFICADO", "Revenda STV+",
+                    "Comando de nova revenda STV+ reconhecido", "PROCESSANDO");
             beginNewStvResellerFlow(
                     notification,
                     resellerContactKey,
@@ -1592,16 +1580,9 @@ public class NotificationAccessService extends NotificationListenerService {
             return;
         }
 
-        if (handlePendingResellerFlow(
-                notification,
-                resellerContactKey,
-                incoming,
-                prefs
-        )) {
-            return;
-        }
-
         if (isNewResellerRequest(incoming)) {
+            EventLog.add(this, "GATILHO IDENTIFICADO", "Revenda",
+                    "Comando de nova revenda reconhecido", "PROCESSANDO");
             beginNewResellerFlow(
                     notification,
                     resellerContactKey,
@@ -1611,11 +1592,15 @@ public class NotificationAccessService extends NotificationListenerService {
         }
 
         if (isStvPlusTestRequest(incoming)) {
+            EventLog.add(this, "GATILHO IDENTIFICADO", "STV+",
+                    "Comando para gerar teste STV+ reconhecido", "PROCESSANDO");
             startStvPlusTest(notification, incoming, prefs);
             return;
         }
 
         if (isTestRequest(incoming)) {
+            EventLog.add(this, "GATILHO IDENTIFICADO", "MasterFlix",
+                    "Comando para gerar teste MasterFlix reconhecido", "PROCESSANDO");
             startMasterflixTest(
                     notification,
                     notificationKey,
@@ -1625,6 +1610,7 @@ public class NotificationAccessService extends NotificationListenerService {
             return;
         }
 
+        boolean matchedPrivateRule = false;
         try {
             JSONArray rules = new JSONArray(
                     prefs.getString("text_rules", "[]")
@@ -1651,9 +1637,7 @@ public class NotificationAccessService extends NotificationListenerService {
                 String ruleId = rule.optString("id", String.valueOf(i));
                 String categoryId = rule.optString("category_id", "");
 
-                // v1.13.1: categorias de MÍDIAS são exclusivas do menu @infor
-                // em grupos. Regras privadas antigas com categoria ficam
-                // ignoradas e não enviam nada.
+                // Categorias de mídia continuam reservadas ao menu de grupos.
                 if (!categoryId.isEmpty()) {
                     continue;
                 }
@@ -1661,6 +1645,8 @@ public class NotificationAccessService extends NotificationListenerService {
                 String response = rule.optString("reply", "").trim();
 
                 if (!response.isEmpty()) {
+                    EventLog.add(this, "GATILHO IDENTIFICADO", "Regras e respostas",
+                            "Regra privada ativa reconhecida", "PROCESSANDO");
                     sendSingleWithProtection(
                             notification,
                             notificationKey,
@@ -1670,10 +1656,36 @@ public class NotificationAccessService extends NotificationListenerService {
                     );
                 }
 
-                return;
+                matchedPrivateRule = true;
+                break;
             }
 
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            EventLog.add(this, "FALHA NO PROCESSAMENTO", "Regras e respostas",
+                    "Não foi possível ler as regras privadas", "ERRO");
+            return;
+        }
+
+        if (matchedPrivateRule) return;
+
+        // Só depois de não encontrar um gatilho explícito, a mensagem pode
+        // ser consumida como e-mail ou continuação de um cadastro pendente.
+        if (handlePendingStvResellerFlow(
+                notification,
+                resellerContactKey,
+                incoming,
+                stvPrefs
+        )) {
+            return;
+        }
+
+        if (handlePendingResellerFlow(
+                notification,
+                resellerContactKey,
+                incoming,
+                prefs
+        )) {
+            return;
         }
     }
 
@@ -1729,11 +1741,6 @@ public class NotificationAccessService extends NotificationListenerService {
                         + "|"
                         + incoming;
 
-        String contentFingerprint =
-                contactKey
-                        + "|"
-                        + incoming;
-
         synchronized (SEND_LOCK) {
             long now =
                     System.currentTimeMillis();
@@ -1763,57 +1770,15 @@ public class NotificationAccessService extends NotificationListenerService {
                 return true;
             }
 
-            // Segunda proteção para atualizações rápidas da mesma
-            // notificação onde o WhatsApp troca key/when.
-            String privateContentKey =
-                    "last_private_content_fingerprint_"
-                            + contactKey;
-
-            String privateContentTimeKey =
-                    "last_private_content_fingerprint_time_"
-                            + contactKey;
-
-            String lastContent =
-                    prefs.getString(
-                            privateContentKey,
-                            ""
-                    );
-
-            long lastContentTime =
-                    prefs.getLong(
-                            privateContentTimeKey,
-                            0L
-                    );
-
-            if (contentFingerprint.equals(
-                    lastContent
-            )
-                    && now - lastContentTime < duplicateWindow) {
-
-                PRIVATE_RECENT.put(
-                        eventFingerprint,
-                        now
-                );
-
-                return true;
-            }
+            // Não deduplicar pelo contato nem pelo texto: cada nova mensagem
+            // recebida na mesma conversa deve seguir o roteamento normalmente.
+            // A proteção abaixo é somente por ID do evento do WhatsApp.
 
             // Reserva a mensagem antes de qualquer resposta.
             PRIVATE_RECENT.put(
                     eventFingerprint,
                     now
             );
-
-            prefs.edit()
-                    .putString(
-                            privateContentKey,
-                            contentFingerprint
-                    )
-                    .putLong(
-                            privateContentTimeKey,
-                            now
-                    )
-                    .apply();
 
             if (PRIVATE_RECENT.size() > 300) {
                 PRIVATE_RECENT.clear();
@@ -1984,7 +1949,8 @@ public class NotificationAccessService extends NotificationListenerService {
             );
 
             BackgroundRuntime.clearResellerPending(
-                    prefs
+                    prefs,
+                    contactKey
             );
 
             prefs.edit()
@@ -2158,12 +2124,8 @@ public class NotificationAccessService extends NotificationListenerService {
             String incoming,
             SharedPreferences prefs
     ) {
-        String contactKey = privateContactKey(notification);
-        String guardKey = "stvplus_test_24h_" + contactKey;
         long now = System.currentTimeMillis();
-        if (isTestCooldownActive(notification, prefs, guardKey, now, "STV+")) {
-            return;
-        }
+        // Cada solicitação é independente: não aplicar intervalo por contato.
         android.content.SharedPreferences stvPrefs =
                 getSharedPreferences("master_responde_stv", MODE_PRIVATE);
         boolean credentialsSaved =
@@ -2187,58 +2149,7 @@ public class NotificationAccessService extends NotificationListenerService {
             MessageSettings.send(this, notification, prefs, MessageSettings.MSG_STV_QUEUE_ERROR, MessageSettings.DEFAULT_STV_QUEUE_ERROR);
             return;
         }
-        prefs.edit().putLong(guardKey, now).apply();
         MessageSettings.send(this, notification, prefs, MessageSettings.MSG_STV_QUEUED, MessageSettings.DEFAULT_STV_QUEUED);
-    }
-
-    /**
-     * Limite independente de 24 horas por contato e por módulo.
-     * O horário só é gravado depois que o pedido entra na fila.
-     */
-    private boolean isTestCooldownActive(
-            Notification notification,
-            SharedPreferences prefs,
-            String cooldownKey,
-            long now,
-            String module
-    ) {
-        long lastTest = prefs.getLong(cooldownKey, 0L);
-        String settingKey = "STV+".equals(module)
-                ? MessageSettings.KEY_STV_TEST_COOLDOWN_HOURS
-                : MessageSettings.KEY_MASTERFLIX_TEST_COOLDOWN_HOURS;
-        int limitHours = prefs.getInt(
-                settingKey,
-                MessageSettings.DEFAULT_TEST_COOLDOWN_HOURS
-        );
-        limitHours = Math.max(0, Math.min(
-                MessageSettings.MAX_TEST_COOLDOWN_HOURS,
-                limitHours
-        ));
-        // Zero desativa o intervalo para este módulo.
-        if (limitHours == 0) return false;
-
-        long cooldown = limitHours * 60L * 60L * 1000L;
-        long elapsed = now - lastTest;
-        if (lastTest <= 0L || elapsed >= cooldown || elapsed < 0L) {
-            return false;
-        }
-
-        long remaining = cooldown - elapsed;
-        long totalMinutes = (remaining + 59999L) / 60000L;
-        long hours = totalMinutes / 60L;
-        long minutes = totalMinutes % 60L;
-        String wait = hours > 0L
-                ? hours + "h" + (minutes > 0L ? " " + minutes + "min" : "")
-                : minutes + "min";
-
-        MessageSettings.send(this, notification, prefs, MessageSettings.MSG_TEST_COOLDOWN,
-                MessageSettings.DEFAULT_TEST_COOLDOWN,
-                MessageSettings.variables(
-                        "MODULO", module,
-                        "TEMPO", wait,
-                        "LIMITE", String.valueOf(limitHours)
-                ));
-        return true;
     }
 
     private boolean isNewResellerRequest(
@@ -2354,7 +2265,8 @@ public class NotificationAccessService extends NotificationListenerService {
             );
 
             BackgroundRuntime.clearResellerPending(
-                    prefs
+                    prefs,
+                    contactKey
             );
 
             prefs.edit()
@@ -2637,11 +2549,8 @@ public class NotificationAccessService extends NotificationListenerService {
                         notification
                 );
 
-        String guardKey = "masterflix_test_24h_" + contactKey;
         long now = System.currentTimeMillis();
-        if (isTestCooldownActive(notification, prefs, guardKey, now, "MASTERFLIX")) {
-            return;
-        }
+        // Cada solicitação é independente: não aplicar intervalo por contato.
 
         String requestKey =
                 notificationKey
@@ -2657,18 +2566,12 @@ public class NotificationAccessService extends NotificationListenerService {
             return;
         }
 
-        prefs.edit().putLong(guardKey, now).apply();
-        int waiting = TestAutomationQueue.masterflixWaiting();
-        String waitMessage = waiting > 1
-                ? MessageSettings.applyVariables(
-                        MessageSettings.getText(prefs, MessageSettings.MSG_MASTERFLIX_QUEUE_WAITING,
-                                MessageSettings.DEFAULT_MASTERFLIX_QUEUE_WAITING),
-                        MessageSettings.variables("QUANTIDADE", String.valueOf(waiting)))
-                : MessageSettings.getText(prefs, MessageSettings.MSG_MASTERFLIX_QUEUED,
-                        MessageSettings.DEFAULT_MASTERFLIX_QUEUED);
+        String waitMessage = MessageSettings.getText(
+                prefs, MessageSettings.MSG_MASTERFLIX_QUEUED,
+                MessageSettings.DEFAULT_MASTERFLIX_QUEUED);
         WhatsAppReply.send(this, notification, waitMessage);
         prefs.edit().putString("last_test_status",
-                "Teste MASTERFLIX recebido e aguardando processamento na fila").apply();
+                "Teste MASTERFLIX recebido; execução independente iniciada").apply();
     }
 
     private boolean recoverPendingForCurrentNotification(
@@ -2677,9 +2580,7 @@ public class NotificationAccessService extends NotificationListenerService {
     ) {
         if (notification == null
                 || prefs == null
-                || MasterflixAutomationGate.isBusy()
-                || MasterflixBackgroundAutomation.isRunning()
-                || MasterflixResellerAutomation.isRunning()) {
+) {
             return false;
         }
 
@@ -2687,60 +2588,24 @@ public class NotificationAccessService extends NotificationListenerService {
                 prefs
         );
 
-        if (BackgroundRuntime.hasFreshResellerPending(
-                prefs
-        )) {
-            String locator =
-                    prefs.getString(
-                            BackgroundRuntime.KEY_RESELLER_LOCATOR,
-                            ""
-                    );
+        for (String contactKey : BackgroundRuntime.getResellerPendingContacts(prefs)) {
+            if (!BackgroundRuntime.hasFreshResellerPending(prefs, contactKey)) continue;
+            String locator = BackgroundRuntime.getResellerPendingLocator(prefs, contactKey);
+            if (!BackgroundRuntime.notificationMatchesLocator(notification, locator)) continue;
 
-            if (BackgroundRuntime.notificationMatchesLocator(
-                    notification,
-                    locator
-            )) {
-                String contactKey =
-                        prefs.getString(
-                                BackgroundRuntime.KEY_RESELLER_CONTACT,
-                                ""
-                        );
+            String email = "";
+            try {
+                email = new SecureStore(this).get("pending_reseller_email_" + contactKey);
+            } catch (Exception ignored) {
+            }
 
-                String email =
-                        "";
-
-                try {
-                    email =
-                            new SecureStore(
-                                    this
-                            ).get(
-                                    "pending_reseller_email_" + contactKey
-                            );
-
-                } catch (Exception ignored) {
-                }
-
-                if (email != null
-                        && !email.trim().isEmpty()) {
-                    boolean started =
-                            MasterflixResellerAutomation.findReseller(
-                                    this,
-                                    notification,
-                                    prefs,
-                                    contactKey,
-                                    email
-                            );
-
-                    if (started) {
-                        prefs.edit()
-                                .putString(
-                                        "last_reseller_status",
-                                        "Revenda: verificação retomada automaticamente"
-                                )
-                                .apply();
-
-                        return true;
-                    }
+            if (email != null && !email.trim().isEmpty()) {
+                boolean started = MasterflixResellerAutomation.findReseller(
+                        this, notification, prefs, contactKey, email);
+                if (started) {
+                    prefs.edit().putString("last_reseller_status",
+                            "Revenda: verificação retomada automaticamente").apply();
+                    return true;
                 }
             }
         }
@@ -2758,19 +2623,6 @@ public class NotificationAccessService extends NotificationListenerService {
                     notification,
                     locator
             )) {
-                String requestKey =
-                        prefs.getString(
-                                BackgroundRuntime.KEY_TEST_REQUEST_KEY,
-                                "recovered-test"
-                        );
-
-                if (!TestTaskBridge.hasPending()) {
-                    TestTaskBridge.begin(
-                            notification,
-                            requestKey
-                    );
-                }
-
                 boolean started =
                         MasterflixBackgroundAutomation.start(
                                 this,
@@ -2794,107 +2646,35 @@ public class NotificationAccessService extends NotificationListenerService {
         return false;
     }
 
+    private final Runnable recoverPendingRunnable = this::recoverPendingAutomations;
+
     private void scheduleResellerRecovery() {
-        long[] delays = {2000L, 5000L, 10000L, 20000L};
-        for (long delay : delays) {
-            handler.postDelayed(this::recoverPendingAutomations, delay);
-        }
+        // Recuperação pontual; não manter várias tentativas concorrentes
+        // que possam reiniciar automações da mesma conversa.
+        handler.removeCallbacks(recoverPendingRunnable);
+        handler.postDelayed(recoverPendingRunnable, 2000L);
     }
 
     private void recoverPendingAutomations() {
-        SharedPreferences prefs =
-                getSharedPreferences(
-                        "master_responde",
-                        MODE_PRIVATE
-                );
+        SharedPreferences prefs = getSharedPreferences("master_responde", MODE_PRIVATE);
+        if (!prefs.getBoolean("bot_enabled", false)) return;
 
-        if (!prefs.getBoolean(
-                "bot_enabled",
-                false
-        )) {
-            return;
-        }
+        expireStalePendingTasks(prefs);
+        SharedPreferences stvPrefs = getSharedPreferences("master_responde_stv", MODE_PRIVATE);
+        expireStalePendingTasks(stvPrefs);
 
-        expireStalePendingTasks(
-                prefs
-        );
-
-        SharedPreferences stvPrefs =
-                getSharedPreferences("master_responde_stv", MODE_PRIVATE);
-
-        if (stvPrefs.getBoolean(BackgroundRuntime.KEY_RESELLER_PENDING, false)
-                && !BackgroundRuntime.hasFreshResellerPending(stvPrefs)) {
-            String stvContact = stvPrefs.getString(
-                    BackgroundRuntime.KEY_RESELLER_CONTACT, "");
-            BackgroundRuntime.clearResellerPending(stvPrefs);
-            if (!stvContact.isEmpty()) {
-                stvPrefs.edit()
-                        .putString("stv_reseller_state_" + stvContact, "WAITING_EMAIL")
-                        .putString("last_stv_reseller_status",
-                                "Revenda STV+: tarefa anterior expirou; aguardando o e-mail novamente")
-                        .apply();
+        // Cada contato é recuperado isoladamente. Uma falha não interrompe os demais.
+        for (String contactKey : BackgroundRuntime.getResellerPendingContacts(stvPrefs)) {
+            if (BackgroundRuntime.hasFreshResellerPending(stvPrefs, contactKey)) {
+                recoverPendingStvReseller(stvPrefs, contactKey);
             }
         }
-
-        if (!MasterflixAutomationGate.isBusy()
-                && BackgroundRuntime.hasFreshResellerPending(stvPrefs)
-                && recoverPendingStvReseller(stvPrefs)) {
-            return;
-        }
-
-        if (MasterflixAutomationGate.isBusy()
-                || MasterflixBackgroundAutomation.isRunning()
-                || MasterflixResellerAutomation.isRunning()) {
-            return;
-        }
-
-        long resellerAt =
-                prefs.getLong(
-                        BackgroundRuntime.KEY_RESELLER_PENDING_AT,
-                        0L
-                );
-
-        long testAt =
-                prefs.getLong(
-                        BackgroundRuntime.KEY_TEST_PENDING_AT,
-                        0L
-                );
-
-        boolean resellerFirst =
-                BackgroundRuntime.hasFreshResellerPending(
-                        prefs
-                )
-                        && (!BackgroundRuntime.hasFreshTestPending(
-                        prefs
-                )
-                        || resellerAt <= testAt);
-
-        if (resellerFirst) {
-            if (recoverPendingReseller(
-                    prefs
-            )) {
-                return;
+        for (String contactKey : BackgroundRuntime.getResellerPendingContacts(prefs)) {
+            if (BackgroundRuntime.hasFreshResellerPending(prefs, contactKey)) {
+                recoverPendingReseller(prefs, contactKey);
             }
         }
-
-        if (BackgroundRuntime.hasFreshTestPending(
-                prefs
-        )) {
-            if (recoverPendingTest(
-                    prefs
-            )) {
-                return;
-            }
-        }
-
-        if (!resellerFirst
-                && BackgroundRuntime.hasFreshResellerPending(
-                prefs
-        )) {
-            recoverPendingReseller(
-                    prefs
-            );
-        }
+        if (BackgroundRuntime.hasFreshTestPending(prefs)) recoverPendingTest(prefs);
     }
 
     private boolean recoverPendingTest(
@@ -2913,19 +2693,6 @@ public class NotificationAccessService extends NotificationListenerService {
 
         if (notification == null) {
             return false;
-        }
-
-        String requestKey =
-                prefs.getString(
-                        BackgroundRuntime.KEY_TEST_REQUEST_KEY,
-                        "recovered-test"
-                );
-
-        if (!TestTaskBridge.hasPending()) {
-            TestTaskBridge.begin(
-                    notification,
-                    requestKey
-            );
         }
 
         boolean started =
@@ -2948,13 +2715,9 @@ public class NotificationAccessService extends NotificationListenerService {
     }
 
     private boolean recoverPendingStvReseller(
-            SharedPreferences prefs
+            SharedPreferences prefs,
+            String contactKey
     ) {
-        String contactKey =
-                prefs.getString(
-                        BackgroundRuntime.KEY_RESELLER_CONTACT,
-                        ""
-                );
 
         if (contactKey.isEmpty()) {
             BackgroundRuntime.clearResellerPending(
@@ -2981,7 +2744,8 @@ public class NotificationAccessService extends NotificationListenerService {
         if (email == null
                 || email.trim().isEmpty()) {
             BackgroundRuntime.clearResellerPending(
-                    prefs
+                    prefs,
+                    contactKey
             );
 
             prefs.edit()
@@ -2999,10 +2763,7 @@ public class NotificationAccessService extends NotificationListenerService {
         }
 
         String locator =
-                prefs.getString(
-                        BackgroundRuntime.KEY_RESELLER_LOCATOR,
-                        ""
-                );
+                BackgroundRuntime.getResellerPendingLocator(prefs, contactKey);
 
         Notification notification =
                 findActiveWhatsAppNotification(
@@ -3036,13 +2797,9 @@ public class NotificationAccessService extends NotificationListenerService {
 
 
     private boolean recoverPendingReseller(
-            SharedPreferences prefs
+            SharedPreferences prefs,
+            String contactKey
     ) {
-        String contactKey =
-                prefs.getString(
-                        BackgroundRuntime.KEY_RESELLER_CONTACT,
-                        ""
-                );
 
         if (contactKey.isEmpty()) {
             BackgroundRuntime.clearResellerPending(
@@ -3069,7 +2826,8 @@ public class NotificationAccessService extends NotificationListenerService {
         if (email == null
                 || email.trim().isEmpty()) {
             BackgroundRuntime.clearResellerPending(
-                    prefs
+                    prefs,
+                    contactKey
             );
 
             prefs.edit()
@@ -3087,10 +2845,7 @@ public class NotificationAccessService extends NotificationListenerService {
         }
 
         String locator =
-                prefs.getString(
-                        BackgroundRuntime.KEY_RESELLER_LOCATOR,
-                        ""
-                );
+                BackgroundRuntime.getResellerPendingLocator(prefs, contactKey);
 
         Notification notification =
                 findActiveWhatsAppNotification(
@@ -3120,6 +2875,37 @@ public class NotificationAccessService extends NotificationListenerService {
         }
 
         return started;
+    }
+
+    /** Retorna a versão mais recente da notificação ativa da conversa. */
+    public Notification getActiveWhatsAppNotificationForReply(String notificationKey) {
+        if (notificationKey == null || notificationKey.trim().isEmpty()) return null;
+        try {
+            StatusBarNotification[] active = getActiveNotifications();
+            if (active == null) return null;
+            for (StatusBarNotification sbn : active) {
+                if (sbn == null
+                        || !WHATSAPP_BUSINESS.equals(sbn.getPackageName())
+                        || !notificationKey.equals(sbn.getKey())) {
+                    continue;
+                }
+                return sbn.getNotification();
+            }
+        } catch (Throwable ignored) {
+            // O envio registrará uma falha clara se não for possível atualizar a notificação.
+        }
+        return null;
+    }
+
+    /** Fallback para fluxos antigos que ainda não transportam a chave do evento. */
+    public Notification getActiveWhatsAppNotificationForReply(Notification reference) {
+        if (reference == null) return null;
+        try {
+            String locator = BackgroundRuntime.notificationLocator(reference);
+            return findActiveWhatsAppNotification(locator);
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 
     private Notification findActiveWhatsAppNotification(
@@ -3188,36 +2974,19 @@ public class NotificationAccessService extends NotificationListenerService {
                     .apply();
         }
 
-        if (prefs.getBoolean(
-                BackgroundRuntime.KEY_RESELLER_PENDING,
-                false
-        )
-                && !BackgroundRuntime.hasFreshResellerPending(
-                prefs
-        )) {
-
-            String contactKey =
-                    prefs.getString(
-                            BackgroundRuntime.KEY_RESELLER_CONTACT,
-                            ""
-                    );
-
-            BackgroundRuntime.clearResellerPending(
-                    prefs
-            );
-
-            if (!contactKey.isEmpty()) {
-                prefs.edit()
-                        .putString(
-                                "reseller_state_" + contactKey,
-                                "WAITING_EMAIL"
-                        )
-                        .putString(
-                                "last_reseller_status",
-                                "Revenda: verificação anterior expirou; envie o e-mail novamente"
-                        )
-                        .apply();
-            }
+        boolean stvModule = prefs == getSharedPreferences("master_responde_stv", MODE_PRIVATE);
+        String statePrefix = stvModule ? "stv_reseller_state_" : "reseller_state_";
+        String statusKey = stvModule ? "last_stv_reseller_status" : "last_reseller_status";
+        String expiredMessage = stvModule
+                ? "Revenda STV+: verificação anterior expirou; envie o e-mail novamente"
+                : "Revenda: verificação anterior expirou; envie o e-mail novamente";
+        for (String contactKey : BackgroundRuntime.getResellerPendingContacts(prefs)) {
+            if (BackgroundRuntime.hasFreshResellerPending(prefs, contactKey)) continue;
+            BackgroundRuntime.clearResellerPending(prefs, contactKey);
+            prefs.edit()
+                    .putString(statePrefix + contactKey, "WAITING_EMAIL")
+                    .putString(statusKey, expiredMessage)
+                    .apply();
         }
     }
 
@@ -3430,21 +3199,21 @@ public class NotificationAccessService extends NotificationListenerService {
 
         if (!reserveFingerprint(fingerprint)) return;
 
-        boolean sent = reply(notification, message);
+        boolean sent = reply(notification, notificationKey, message);
 
         EventLog.add(
                 this,
-                sent ? "RESPOSTA ENVIADA" : "FALHA",
+                sent ? "RESPOSTA EM PROCESSAMENTO" : "FALHA",
                 ruleKey != null && ruleKey.toLowerCase(Locale.ROOT).contains("stv")
                         ? "STV+"
                         : "Regras e respostas",
-                "Resposta automática processada",
-                sent ? "ENVIADA" : "ENVIO NÃO DISPONÍVEL"
+                "Resposta automática encaminhada para envio imediato",
+                sent ? "EXECUÇÃO INICIADA" : "ENVIO NÃO DISPONÍVEL"
         );
 
         updateStatus(
                 sent
-                        ? "Última autoresposta: enviada"
+                        ? "Última autoresposta: envio imediato em processamento"
                         : "Última autoresposta: não disponível"
         );
     }
@@ -3481,17 +3250,9 @@ public class NotificationAccessService extends NotificationListenerService {
                             MODE_PRIVATE
                     );
 
-            long sequenceInterval =
-                    MessageSettings.getMilliseconds(
-                            prefs,
-                            MessageSettings.KEY_SEQUENCE_INTERVAL_SECONDS,
-                            MessageSettings.DEFAULT_SEQUENCE_INTERVAL_SECONDS
-                    );
-
-            long delay =
-                    i * sequenceInterval;
-
-            handler.postDelayed(
+            // Sequências também são executadas sem temporizador: cada item
+            // é colocado imediatamente na fila principal, preservando a ordem.
+            handler.post(
                     () -> {
                         boolean sent = reply(notification, message);
 
@@ -3504,8 +3265,7 @@ public class NotificationAccessService extends NotificationListenerService {
                                     "Última sequência: concluída"
                             );
                         }
-                    },
-                    delay
+                    }
             );
         }
     }
@@ -3592,11 +3352,15 @@ public class NotificationAccessService extends NotificationListenerService {
             Notification notification,
             String message
     ) {
-        return WhatsAppReply.send(
-                this,
-                notification,
-                message
-        );
+        return WhatsAppReply.send(this, notification, message);
+    }
+
+    private boolean reply(
+            Notification notification,
+            String notificationKey,
+            String message
+    ) {
+        return WhatsAppReply.send(this, notification, message, notificationKey);
     }
 
     private String normalize(String value) {

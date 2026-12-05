@@ -82,15 +82,6 @@ public class MessageSettings {
     public static final String KEY_GROUP_OPTION_8 =
             "cfg_group_option_8";
 
-    public static final String KEY_REPLY_DELAY_SECONDS =
-            "cfg_reply_delay_seconds";
-
-    public static final String KEY_MIN_REPLY_INTERVAL_SECONDS =
-            "cfg_min_reply_interval_seconds";
-
-    public static final String KEY_SEQUENCE_INTERVAL_SECONDS =
-            "cfg_sequence_interval_seconds";
-
     public static final String KEY_PRIVATE_DUPLICATE_SECONDS =
             "cfg_private_duplicate_seconds";
 
@@ -310,6 +301,7 @@ public class MessageSettings {
     public static final String MSG_MASTERFLIX_QUEUED = "msg_masterflix_queued";
     public static final String MSG_MASTERFLIX_QUEUE_WAITING = "msg_masterflix_queue_waiting";
     public static final String MSG_MASTERFLIX_BACKGROUND_FAIL = "msg_masterflix_background_fail";
+    public static final String MSG_MASTERFLIX_TEST_SUCCESS = "msg_masterflix_test_success";
     public static final String MSG_STV_TEST_SUCCESS = "msg_stv_test_success";
     public static final String MSG_STV_TEST_FAIL = "msg_stv_test_fail";
 
@@ -318,7 +310,7 @@ public class MessageSettings {
     public static final String DEFAULT_STV_QUEUE_ERROR =
             "Não consegui registrar seu pedido STV+. Tente novamente em instantes.";
     public static final String DEFAULT_STV_QUEUED =
-            "Recebi seu pedido de teste STV+. Ele entrou na fila e será gerado assim que o painel estiver disponível.";
+            "Recebi seu pedido de teste STV+. A geração está começando agora, sem fila.";
     public static final String DEFAULT_TEST_COOLDOWN =
             "Você já solicitou um teste {MODULO} dentro do intervalo de {LIMITE} horas. Para solicitar outro, aguarde mais {TEMPO}.";
     public static final String DEFAULT_MASTERFLIX_QUEUE_ERROR =
@@ -330,6 +322,8 @@ public class MessageSettings {
 
     public static final String DEFAULT_MASTERFLIX_BACKGROUND_FAIL =
             "Não consegui concluir o teste automaticamente. Confira o MASTERFLIX no MASTER RESPONDE.";
+    public static final String DEFAULT_MASTERFLIX_TEST_SUCCESS =
+            "✅ *TESTE MASTERFLIX*\\n⏳ Validade: *1 hora*\\n\\n{RESULTADO}";
     public static final String DEFAULT_STV_TEST_SUCCESS =
             "✅ *TESTE STV+*\n⏳ Validade: *1 hora*\n\n{RESULTADO}";
     public static final String DEFAULT_STV_TEST_FAIL =

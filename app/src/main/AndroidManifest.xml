@@ -51,6 +51,11 @@
             android:exported="false"/>
 
         <activity
+            android:name=".OfflineAssistantActivity"
+            android:screenOrientation="portrait"
+            android:exported="false"/>
+
+        <activity
             android:name=".MainActivity"
             android:screenOrientation="portrait"
             android:exported="true">

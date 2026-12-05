@@ -14,29 +14,56 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.text.Normalizer;
 import java.util.Locale;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 public class WhatsAppReply {
 
     public static final String KEY_LAST_SEND_DIAGNOSTIC = "last_send_diagnostic";
     public static final String KEY_LAST_SEND_DIAGNOSTIC_TIME = "last_send_diagnostic_time";
 
-    private static final Object LOCK =
-            new Object();
-
     private static final Handler HANDLER =
             new Handler(
                     Looper.getMainLooper()
             );
 
-    private static final Map<String, Long> LAST_SCHEDULED =
-            new ConcurrentHashMap<>();
-
     public static boolean send(
             Context context,
             Notification notification,
             String message
+    ) {
+        // Fluxos de geração de teste (STV+ e MasterFlix) usam a notificação
+        // capturada no início da solicitação. Preservamos esse RemoteInput
+        // original, como na versão estável 0c1a6f9, mas executamos sem espera.
+        if (context == null
+                || notification == null
+                || message == null
+                || message.trim().isEmpty()) {
+            return false;
+        }
+
+        ReplyActionInfo actionInfo = inspectReplyActions(notification);
+        if (actionInfo.freeFormInputs == 0) {
+            return false;
+        }
+
+        // Preserve o NotificationAccessService até sendNow. O serviço é
+        // necessário para localizar a notificação ativa mais recente da conversa
+        // e recuperar um RemoteInput válido se o original tiver sido atualizado.
+        final Context replyContext = context;
+        final Notification originalNotification = notification;
+        HANDLER.post(() -> sendNow(
+                replyContext,
+                originalNotification,
+                null,
+                message
+        ));
+        return true;
+    }
+
+    public static boolean send(
+            Context context,
+            Notification notification,
+            String message,
+            String notificationKey
     ) {
         if (context == null) return false;
 
@@ -49,125 +76,52 @@ public class WhatsAppReply {
             return false;
         }
 
+        // Atualiza a notificação ANTES de validar RemoteInput. O objeto recebido
+        // no callback pode já estar sem ações, enquanto a notificação ativa da
+        // mesma conversa contém uma ação de resposta mais recente.
+        if (context instanceof NotificationAccessService) {
+            NotificationAccessService service = (NotificationAccessService) context;
+            Notification latest = null;
+            if (notificationKey != null && !notificationKey.trim().isEmpty()) {
+                latest = service.getActiveWhatsAppNotificationForReply(notificationKey);
+            }
+            if (latest == null) {
+                latest = service.getActiveWhatsAppNotificationForReply(notification);
+            }
+            if (latest != null) {
+                ReplyActionInfo latestInfo = inspectReplyActions(latest);
+                if (latestInfo.freeFormInputs > 0) {
+                    notification = latest;
+                    recordDiagnostic(context, "NOTIFICAÇÃO ATUALIZADA: RemoteInput ativo recuperado antes da validação");
+                }
+            }
+        }
+
         ReplyActionInfo actionInfo = inspectReplyActions(notification);
         if (actionInfo.freeFormInputs == 0) {
-            recordDiagnostic(context, "FALHA: sem RemoteInput de texto livre; ações="
-                    + actionInfo.actions + ", RemoteInputs=" + actionInfo.remoteInputs);
+            recordDiagnostic(context, "FALHA: nenhuma notificação ativa com RemoteInput de texto livre; ações="
+                    + actionInfo.actions + ", RemoteInputs=" + actionInfo.remoteInputs
+                    + ". O WhatsApp pode estar sem notificação de resposta ativa.");
+            recordFinalEvent(context, "FALHA NO ENVIO",
+                    "Nenhuma notificação ativa com ação de resposta (RemoteInput)", "FALHA");
             return false;
         }
-        recordDiagnostic(context, "RESPOSTA AGENDADA: ação=" + actionInfo.actions
+        recordDiagnostic(context, "RESPOSTA PRONTA PARA ENVIO IMEDIATO: ação=" + actionInfo.actions
                 + ", RemoteInputs=" + actionInfo.remoteInputs
                 + ", texto livre=" + actionInfo.freeFormInputs);
 
-        Context appContext =
-                context.getApplicationContext();
+        // Não existe fila, horário persistido ou intervalo entre respostas.
+        recordDiagnostic(context, "RESPOSTA EM EXECUÇÃO: envio imediato, sem agendamento");
 
-        SharedPreferences prefs =
-                appContext.getSharedPreferences(
-                        "master_responde",
-                        Context.MODE_PRIVATE
-                );
-
-        long replyDelay =
-                MessageSettings.getMilliseconds(
-                        prefs,
-                        MessageSettings.KEY_REPLY_DELAY_SECONDS,
-                        MessageSettings.DEFAULT_REPLY_DELAY_SECONDS
-                );
-
-        long minimumInterval =
-                MessageSettings.getMilliseconds(
-                        prefs,
-                        MessageSettings.KEY_MIN_REPLY_INTERVAL_SECONDS,
-                        MessageSettings.DEFAULT_MIN_REPLY_INTERVAL_SECONDS
-                );
-
-        String conversationKey =
-                conversationKey(
-                        notification
-                );
-
-        long now =
-                System.currentTimeMillis();
-
-        long scheduledAt;
-
-        String queueKey =
-                "reply_queue_"
-                        + hashKey(
-                        conversationKey
-                );
-
-        synchronized (LOCK) {
-            Long memoryLast =
-                    LAST_SCHEDULED.get(
-                            conversationKey
-                    );
-
-            long persistentLast =
-                    prefs.getLong(
-                            queueKey,
-                            0L
-                    );
-
-            long last =
-                    persistentLast;
-
-            if (memoryLast != null
-                    && memoryLast > last) {
-                last =
-                        memoryLast;
-            }
-
-            long earliest =
-                    now + replyDelay;
-
-            if (last > 0L) {
-                earliest =
-                        Math.max(
-                                earliest,
-                                last + minimumInterval
-                        );
-            }
-
-            scheduledAt =
-                    earliest;
-
-            LAST_SCHEDULED.put(
-                    conversationKey,
-                    scheduledAt
-            );
-
-            prefs.edit()
-                    .putLong(
-                            queueKey,
-                            scheduledAt
-                    )
-                    .apply();
-
-            if (LAST_SCHEDULED.size() > 300) {
-                LAST_SCHEDULED.clear();
-
-                LAST_SCHEDULED.put(
-                        conversationKey,
-                        scheduledAt
-                );
-            }
-        }
-
-        long delay =
-                Math.max(
-                        0L,
-                        scheduledAt - now
-                );
-
-        HANDLER.postDelayed(
+        // Captura uma referência final para uso seguro dentro da lambda.
+        final Notification notificationToSend = notification;
+        HANDLER.post(
                 () -> sendNow(
-                        appContext,
-                        notification,
+                        context,
+                        notificationToSend,
+                        notificationKey,
                         message
-                ),
-                delay
+                )
         );
 
         return true;
@@ -199,6 +153,19 @@ public class WhatsAppReply {
         return info;
     }
 
+    private static void recordFinalEvent(
+            Context context,
+            String type,
+            String description,
+            String result
+    ) {
+        if (!(context instanceof NotificationAccessService)) return;
+        try {
+            EventLog.add(context, type, "WhatsApp Business", description, result);
+        } catch (Exception ignored) {
+        }
+    }
+
     private static void recordDiagnostic(Context context, String value) {
         if (context == null) return;
         try {
@@ -213,12 +180,43 @@ public class WhatsAppReply {
     private static boolean sendNow(
             Context context,
             Notification notification,
+            String notificationKey,
             String message
     ) {
+        // O WhatsApp pode atualizar ou remover a notificação durante o atraso.
+        // Preferimos sempre uma ação ativa e recente, mas tentamos a ação original
+        // como fallback: o Android confirmará se o PendingIntent ainda é utilizável.
+        if (context instanceof NotificationAccessService) {
+            NotificationAccessService service = (NotificationAccessService) context;
+            Notification latest = null;
+
+            if (notificationKey != null && !notificationKey.trim().isEmpty()) {
+                latest = service.getActiveWhatsAppNotificationForReply(notificationKey);
+            }
+
+            if (latest == null) {
+                latest = service.getActiveWhatsAppNotificationForReply(notification);
+            }
+
+            // Só substitui a notificação original quando a versão ativa
+            // realmente contém uma ação de resposta por texto livre.
+            // Algumas atualizações do WhatsApp removem temporariamente as ações;
+            // nesse caso, preservamos o PendingIntent original como fallback.
+            if (latest != null && inspectReplyActions(latest).freeFormInputs > 0) {
+                notification = latest;
+                recordDiagnostic(context, "ENVIO: ação de resposta ativa atualizada antes da execução");
+            } else {
+                recordDiagnostic(context, latest == null
+                        ? "AVISO NO ENVIO: notificação ativa não localizada; tentando ação original"
+                        : "AVISO NO ENVIO: atualização ativa sem RemoteInput; preservando ação original");
+            }
+        }
         Notification.Action[] actions = notification == null ? null : notification.actions;
 
         if (actions == null) {
             recordDiagnostic(context, "FALHA NO ENVIO: ações da notificação indisponíveis no momento do envio");
+            recordFinalEvent(context, "FALHA NO ENVIO",
+                    "Ações da notificação indisponíveis", "FALHA");
             return false;
         }
 
@@ -265,27 +263,38 @@ public class WhatsAppReply {
                         action.actionIntent.send(context, 0, intent);
                         ConversationStore.recordOutgoing(context, notification, message);
                         recordDiagnostic(context, "ENVIO ACEITO pelo Android: PendingIntent executado");
+                        recordFinalEvent(context, "RESPOSTA ENVIADA",
+                                "PendingIntent executado pelo Android",
+                                "ACEITO PELO ANDROID; entrega ao destinatário ainda depende do WhatsApp");
                     } catch (PendingIntent.CanceledException e) {
                         forgetSent(context, notification);
                         recordDiagnostic(context, "FALHA NO ENVIO: PendingIntent cancelado antes da execução");
+                        recordFinalEvent(context, "FALHA NO ENVIO",
+                                "PendingIntent cancelado antes da execução", "FALHA");
                         return false;
                     } catch (SecurityException e) {
                         forgetSent(context, notification);
                         recordDiagnostic(context, "FALHA NO ENVIO: bloqueio de segurança ao executar PendingIntent");
+                        recordFinalEvent(context, "FALHA NO ENVIO",
+                                "Bloqueio de segurança ao executar PendingIntent", "FALHA");
                         return false;
                     }
                     return true;
                 } catch (Exception e) {
                     forgetSent(context, notification);
                     recordDiagnostic(context, "FALHA NO ENVIO: exceção " + e.getClass().getSimpleName());
+                    recordFinalEvent(context, "FALHA NO ENVIO",
+                            "Exceção " + e.getClass().getSimpleName(), "FALHA");
                     return false;
                 }
             }
         }
 
-        recordDiagnostic(context, foundFreeFormInput
-                ? "FALHA NO ENVIO: ação de resposta sem PendingIntent utilizável"
-                : "FALHA NO ENVIO: RemoteInput de texto livre desapareceu antes do envio");
+        String failure = foundFreeFormInput
+                ? "Ação de resposta sem PendingIntent utilizável"
+                : "RemoteInput de texto livre desapareceu antes do envio";
+        recordDiagnostic(context, "FALHA NO ENVIO: " + failure);
+        recordFinalEvent(context, "FALHA NO ENVIO", failure, "FALHA");
         return false;
     }
 

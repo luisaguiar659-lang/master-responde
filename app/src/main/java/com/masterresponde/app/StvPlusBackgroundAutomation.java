@@ -11,12 +11,15 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.JavascriptInterface;
 import org.json.JSONObject;
+import java.util.HashSet;
+import java.util.Set;
 
 /** Automação STV+ isolada; não utiliza estado nem classes de automação MasterFlix. */
 public final class StvPlusBackgroundAutomation {
     private static final Object LOCK = new Object();
-    private static StvPlusBackgroundAutomation active;
+    private static final Set<StvPlusBackgroundAutomation> RUNNING = new HashSet<>();
     private final Context context;
+    private final Context replyContext;
     private final Notification notification;
     private final SharedPreferences prefs;
     private final String mode;
@@ -30,11 +33,15 @@ public final class StvPlusBackgroundAutomation {
     private volatile String capturedCopyText = "";
 
     private StvPlusBackgroundAutomation(Context c, Notification n, SharedPreferences p, String m) {
-        context=c.getApplicationContext(); notification=n; prefs=p; mode="adult".equals(m)?"adult":"standard";
+        replyContext=c; context=c.getApplicationContext(); notification=n; prefs=p; mode="adult".equals(m)?"adult":"standard";
     }
-    public static boolean isRunning(){ synchronized(LOCK){return active!=null&&!active.finished;} }
+    public static boolean isRunning(){ synchronized(LOCK){return !RUNNING.isEmpty();} }
     public static boolean start(Context c, Notification n, SharedPreferences p, String m){
-        synchronized(LOCK){if(isRunning())return false;active=new StvPlusBackgroundAutomation(c,n,p,m);active.handler.post(active::begin);return true;}
+        if(c==null||n==null||p==null)return false;
+        final StvPlusBackgroundAutomation task;
+        synchronized(LOCK){task=new StvPlusBackgroundAutomation(c,n,p,m);RUNNING.add(task);}
+        task.handler.post(task::begin);
+        return true;
     }
     private void begin(){
         try{
@@ -56,7 +63,7 @@ public final class StvPlusBackgroundAutomation {
                 @Override public void doUpdateVisitedHistory(WebView v,String u,boolean reload){super.doUpdateVisitedHistory(v,u,reload);inspectPage();}
             });
             web.loadUrl(StvPanelConfig.dashboardUrl(context));
-            handler.postDelayed(()->{if(!finished&&!dashboard)fail("Não foi possível confirmar o acesso ao painel STV+. Verifique a conexão, o login e a verificação de segurança.");},30000L);
+            handler.postDelayed(()->{if(!finished&&!dashboard)fail("Não foi possível confirmar o acesso ao painel STV+. Verifique a conexão, o login e a verificação de segurança.");},60000L);
         }catch(Throwable e){fail("Não foi possível abrir o painel STV+.");}
     }
     private void inspectPage(){
@@ -98,8 +105,10 @@ public final class StvPlusBackgroundAutomation {
     private void waitForCapturedText(){
         if(finished)return;
         String value=capturedCopyText==null?"":capturedCopyText.trim();
+        // Alguns painéis copiam diretamente para o clipboard nativo.
+        
         if(isValidGeneratedTest(value)){sendResult(value);return;}
-        if(++captureAttempts<18){handler.postDelayed(this::waitForCapturedText,300L);}
+        if(++captureAttempts<24){handler.postDelayed(this::waitForCapturedText,350L);}
         else extractResult();
     }
     private void sendResult(String result){
@@ -110,7 +119,7 @@ public final class StvPlusBackgroundAutomation {
         }
         finished=true;
         boolean sent=MessageSettings.send(
-                context, notification, prefs,
+                replyContext, notification, prefs,
                 MessageSettings.MSG_STV_TEST_SUCCESS,
                 MessageSettings.DEFAULT_STV_TEST_SUCCESS,
                 MessageSettings.variables("RESULTADO", result));
@@ -122,7 +131,7 @@ public final class StvPlusBackgroundAutomation {
 
     private void extractResult(){
         if(finished||web==null)return;
-        String js="(function(){var a=Array.from(document.querySelectorAll('textarea,input,pre,code,[contenteditable=true]')).filter(e=>e.offsetWidth||e.offsetHeight||e.getClientRects().length).map(e=>e.value||e.innerText||e.textContent||'').map(x=>(x||'').trim()).filter(x=>x.length>10);return a.sort((x,y)=>y.length-x.length)[0]||'';})();";
+        String js="(function(){function valid(s){var t=(s||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase();return (t.indexOf('http://')>=0||t.indexOf('https://')>=0)&&(t.indexOf('usuario')>=0||t.indexOf('username')>=0||t.indexOf('user:')>=0||t.indexOf('login:')>=0)&&(t.indexOf('senha')>=0||t.indexOf('password')>=0||t.indexOf('pass:')>=0);}var a=Array.from(document.querySelectorAll('body *')).filter(e=>e.offsetWidth||e.offsetHeight||e.getClientRects().length).map(e=>(e.innerText||e.textContent||'').trim()).filter(x=>x.length>10&&valid(x));a.sort((x,y)=>x.length-y.length);if(a.length)return a[0];var b=Array.from(document.querySelectorAll('textarea,input,pre,code,[contenteditable=true]')).map(e=>(e.value||e.innerText||e.textContent||'').trim()).filter(valid);b.sort((x,y)=>x.length-y.length);return b[0]||'';})();";
         web.evaluateJavascript(js,v->{String result=decode(v).trim();if(isValidGeneratedTest(result))sendResult(result);else fail("O painel não disponibilizou um teste completo. Verifique a modalidade e tente novamente.");});
     }
 
@@ -140,7 +149,7 @@ public final class StvPlusBackgroundAutomation {
         finished=true;
         EventLog.add(context,"FALHA","STV+","Geração de teste interrompida",reason);
         status(reason);
-        MessageSettings.send(context, notification, prefs,
+        MessageSettings.send(replyContext, notification, prefs,
                 MessageSettings.MSG_STV_TEST_FAIL,
                 MessageSettings.DEFAULT_STV_TEST_FAIL,
                 MessageSettings.variables("MOTIVO", reason));
@@ -148,7 +157,7 @@ public final class StvPlusBackgroundAutomation {
     }
     private void status(String s){prefs.edit().putString("last_stv_status",s).apply();}
     private String decode(String v){if(v==null||"null".equals(v))return"";try{Object o=new org.json.JSONTokener(v).nextValue();return o==null?"":o.toString();}catch(Exception e){return v;}}
-    private void cleanup(){handler.post(()->{try{if(web!=null){web.removeJavascriptInterface("StvBridge");web.stopLoading();web.loadUrl("about:blank");web.destroy();web=null;}}catch(Throwable ignored){}synchronized(LOCK){if(active==this)active=null;}TestAutomationQueue.onStvFinished();});}
+    private void cleanup(){handler.post(()->{try{if(web!=null){web.removeJavascriptInterface("StvBridge");web.stopLoading();web.loadUrl("about:blank");web.destroy();web=null;}}catch(Throwable ignored){}synchronized(LOCK){RUNNING.remove(this);}});}
     public class Bridge {
         @JavascriptInterface
         public void copiedText(String value) {
