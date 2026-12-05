@@ -10,9 +10,9 @@ android {
         applicationId 'com.masterresponde.app'
         minSdk 26
         targetSdk 35
-        // Maior que a versão 2.3.3 já instalada, permitindo atualização sem desinstalar.
-        versionCode 2304
-        versionName '2.3.4'
+        // Incrementado para permitir atualização sobre a versão 2.3.4 instalada.
+        versionCode 2305
+        versionName '2.3.5'
     }
 
     compileOptions {
