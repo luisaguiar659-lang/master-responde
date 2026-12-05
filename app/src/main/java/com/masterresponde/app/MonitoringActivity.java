@@ -105,9 +105,17 @@ public class MonitoringActivity extends Activity {
                 bot ? "ATIVADO" : "DESATIVADO", "Controle principal do aplicativo"));
         content.addView(NeonUi.statusCard(this, "whatsapp", listener ? GREEN : AMBER, "Acesso ao WhatsApp",
                 listener ? "PERMISSÃO LIBERADA" : "VERIFICAR PERMISSÃO", "Acesso às notificações do WhatsApp Business"));
-        content.addView(NeonUi.statusCard(this, "activity", serviceConnected ? GREEN : AMBER,
-                "Serviço de notificações", serviceConnected ? "CONECTADO" : "AGUARDANDO CONEXÃO",
-                "Estado real informado pelo Android; atualização automática a cada 20 segundos"));
+        LinearLayout notificationServiceCard = NeonUi.statusCard(this, "activity",
+                serviceConnected ? GREEN : AMBER,
+                "Serviço de notificações",
+                serviceConnected ? "CONECTADO" : "TOQUE PARA PERMITIR ACESSO",
+                serviceConnected
+                        ? "Toque para abrir as configurações de acesso às notificações"
+                        : "Toque aqui para liberar o serviço de notificações do MASTER RESPONDE");
+        notificationServiceCard.setClickable(true);
+        notificationServiceCard.setFocusable(true);
+        notificationServiceCard.setOnClickListener(v -> openNotificationSettings());
+        content.addView(notificationServiceCard);
         content.addView(NeonUi.statusCard(this, "clock", CYAN, "Último evento recebido",
                 lastEventTime <= 0L ? "Nenhum evento registrado" : EventLog.date(lastEventTime),
                 "Horário do último evento de notificação processado"));
@@ -126,6 +134,32 @@ public class MonitoringActivity extends Activity {
                 events.length() == 0 ? "Sem registros"
                         : EventLog.date(events.optJSONObject(events.length() - 1).optLong("time")),
                 "Abra o Histórico para consultar os detalhes"));
+    }
+
+
+    private void openNotificationSettings() {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                android.content.Intent detailIntent = new android.content.Intent(
+                        android.provider.Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS);
+                detailIntent.putExtra(
+                        android.provider.Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                        new android.content.ComponentName(this, NotificationAccessService.class));
+                startActivity(detailIntent);
+            } else {
+                startActivity(new android.content.Intent(
+                        android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+            }
+        } catch (Exception e) {
+            try {
+                startActivity(new android.content.Intent(
+                        android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+            } catch (Exception ignored) {
+                android.widget.Toast.makeText(this,
+                        "Não foi possível abrir as configurações. Acesse Configurações > Acesso às notificações.",
+                        android.widget.Toast.LENGTH_LONG).show();
+            }
+        }
     }
 
     private LinearLayout metric(String label, String value, int color) {
