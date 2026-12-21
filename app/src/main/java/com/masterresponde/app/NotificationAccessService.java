@@ -1764,11 +1764,6 @@ public class NotificationAccessService extends NotificationListenerService {
                         + "|"
                         + incoming;
 
-        String contentFingerprint =
-                contactKey
-                        + "|"
-                        + incoming;
-
         synchronized (SEND_LOCK) {
             long now =
                     System.currentTimeMillis();
@@ -1804,56 +1799,15 @@ public class NotificationAccessService extends NotificationListenerService {
                 return true;
             }
 
-            // Segunda proteção para atualizações rápidas da mesma
-            // notificação onde o WhatsApp troca key/when.
-            String privateContentKey =
-                    "last_private_content_fingerprint_"
-                            + contactKey;
-
-            String privateContentTimeKey =
-                    "last_private_content_fingerprint_time_"
-                            + contactKey;
-
-            String lastContent =
-                    prefs.getString(
-                            privateContentKey,
-                            ""
-                    );
-
-            long lastContentTime =
-                    prefs.getLong(
-                            privateContentTimeKey,
-                            0L
-                    );
-
-            if (contentFingerprint.equals(
-                    lastContent
-            )
-                    && now - lastContentTime < duplicateWindow) {
-
-                PRIVATE_RECENT.put(
-                        eventFingerprint,
-                        now
-                );
-
-                return true;
-            }
-
-            // Reserva a mensagem antes de qualquer resposta.
+            // A deduplicação usa a identidade do evento (timestamp da
+            // mensagem + contato). Não bloqueamos apenas pelo texto: clientes
+            // podem enviar o mesmo gatilho legitimamente mais de uma vez.
             PRIVATE_RECENT.put(
                     eventFingerprint,
                     now
             );
 
             prefs.edit()
-                    .putString(
-                            privateContentKey,
-                            contentFingerprint
-                    )
-                    .putLong(
-                            privateContentTimeKey,
-                            now
-                    )
                     .putLong(persistedEventKey, now)
                     .apply();
 
