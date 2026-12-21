@@ -10,8 +10,8 @@ android {
         applicationId 'com.masterresponde.app'
         minSdk 26
         targetSdk 35
-        versionCode 1019
-        versionName '2.1.5'
+        versionCode 1020
+        versionName '2.1.6'
     }
 
     compileOptions {
@@ -32,17 +32,10 @@ android {
     }
 
     buildTypes {
-        debug {
-            // Mantém a versão de teste instalada em paralelo à versão principal.
-            applicationIdSuffix ".ai_test"
-            versionNameSuffix "-ai-test"
-        }
-
         release {
             minifyEnabled false
             shrinkResources false
             signingConfig signingConfigs.release
         }
     }
-
 }
