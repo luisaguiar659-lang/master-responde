@@ -34,7 +34,7 @@ android {
     buildTypes {
         debug {
             // Mantém a versão de teste instalada em paralelo à versão principal.
-            applicationIdSuffix ".ai-test"
+            applicationIdSuffix ".ai_test"
             versionNameSuffix "-ai-test"
         }
 
