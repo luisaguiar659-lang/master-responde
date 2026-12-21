@@ -1649,14 +1649,16 @@ public class NotificationAccessService extends NotificationListenerService {
             );
             if (response.isEmpty()) continue;
 
-            RuleEngine.recordHit(prefs, ruleId);
-            sendSingleWithProtection(
+            boolean sent = sendSingleWithProtection(
                     notification,
                     notificationKey,
                     "rule|" + ruleId,
                     incoming,
                     response
             );
+            if (sent) {
+                RuleEngine.recordHit(prefs, ruleId);
+            }
             return;
         }
 
@@ -3458,7 +3460,7 @@ public class NotificationAccessService extends NotificationListenerService {
         );
     }
 
-    private void sendSingleWithProtection(
+    private boolean sendSingleWithProtection(
             Notification notification,
             String notificationKey,
             String ruleKey,
@@ -3468,9 +3470,14 @@ public class NotificationAccessService extends NotificationListenerService {
         String fingerprint =
                 notificationKey + "|" + ruleKey + "|" + incoming;
 
-        if (!reserveFingerprint(fingerprint)) return;
+        if (!reserveFingerprint(fingerprint)) return false;
 
         boolean sent = reply(notification, message);
+        if (!sent) {
+            // Uma falha do RemoteInput/PendingIntent não pode consumir
+            // o gatilho: libera a reserva para permitir nova tentativa.
+            releaseFingerprint(fingerprint);
+        }
 
         EventLog.add(
                 this,
@@ -3485,8 +3492,26 @@ public class NotificationAccessService extends NotificationListenerService {
         updateStatus(
                 sent
                         ? "Última autoresposta: enviada"
-                        : "Última autoresposta: não disponível"
+                        : "Última autoresposta: falha no envio; gatilho liberado"
         );
+        return sent;
+    }
+
+    private void releaseFingerprint(String fingerprint) {
+        synchronized (SEND_LOCK) {
+            RECENT.remove(fingerprint);
+            SharedPreferences prefs = getSharedPreferences(
+                    "master_responde",
+                    MODE_PRIVATE
+            );
+            String last = prefs.getString("last_rule_fingerprint", "");
+            if (fingerprint.equals(last)) {
+                prefs.edit()
+                        .remove("last_rule_fingerprint")
+                        .remove("last_rule_fingerprint_time")
+                        .commit();
+            }
+        }
     }
 
     private void sendSequenceWithProtection(
