@@ -22,24 +22,12 @@ public class WhatsAppReply {
     public static final String KEY_LAST_SEND_DIAGNOSTIC = "last_send_diagnostic";
     public static final String KEY_LAST_SEND_DIAGNOSTIC_TIME = "last_send_diagnostic_time";
 
-    private static final Object LOCK =
-            new Object();
-
-    private static final Handler HANDLER =
-            new Handler(
-                    Looper.getMainLooper()
-            );
-
-    private static final Map<String, Long> LAST_SCHEDULED =
-            new ConcurrentHashMap<>();
-
     public static boolean send(
             Context context,
             Notification notification,
             String message
     ) {
         if (context == null) return false;
-
         if (notification == null) {
             recordDiagnostic(context, "FALHA: notificação original ausente");
             return false;
@@ -51,126 +39,15 @@ public class WhatsAppReply {
 
         ReplyActionInfo actionInfo = inspectReplyActions(notification);
         if (actionInfo.freeFormInputs == 0) {
-            recordDiagnostic(context, "FALHA: sem RemoteInput de texto livre; ações="
-                    + actionInfo.actions + ", RemoteInputs=" + actionInfo.remoteInputs);
+            recordDiagnostic(context, "FALHA: notificação sem campo de resposta; ações="
+                    + actionInfo.actions + ", ações com Intent=" + actionInfo.actionsWithIntent
+                    + ", RemoteInputs=" + actionInfo.remoteInputs);
             return false;
         }
-        recordDiagnostic(context, "RESPOSTA AGENDADA: ação=" + actionInfo.actions
-                + ", RemoteInputs=" + actionInfo.remoteInputs
-                + ", texto livre=" + actionInfo.freeFormInputs);
 
-        Context appContext =
-                context.getApplicationContext();
-
-        SharedPreferences prefs =
-                appContext.getSharedPreferences(
-                        "master_responde",
-                        Context.MODE_PRIVATE
-                );
-
-        long replyDelay =
-                MessageSettings.getMilliseconds(
-                        prefs,
-                        MessageSettings.KEY_REPLY_DELAY_SECONDS,
-                        MessageSettings.DEFAULT_REPLY_DELAY_SECONDS
-                );
-
-        long minimumInterval =
-                MessageSettings.getMilliseconds(
-                        prefs,
-                        MessageSettings.KEY_MIN_REPLY_INTERVAL_SECONDS,
-                        MessageSettings.DEFAULT_MIN_REPLY_INTERVAL_SECONDS
-                );
-
-        String conversationKey =
-                conversationKey(
-                        notification
-                );
-
-        long now =
-                System.currentTimeMillis();
-
-        long scheduledAt;
-
-        String queueKey =
-                "reply_queue_"
-                        + hashKey(
-                        conversationKey
-                );
-
-        synchronized (LOCK) {
-            Long memoryLast =
-                    LAST_SCHEDULED.get(
-                            conversationKey
-                    );
-
-            long persistentLast =
-                    prefs.getLong(
-                            queueKey,
-                            0L
-                    );
-
-            long last =
-                    persistentLast;
-
-            if (memoryLast != null
-                    && memoryLast > last) {
-                last =
-                        memoryLast;
-            }
-
-            long earliest =
-                    now + replyDelay;
-
-            if (last > 0L) {
-                earliest =
-                        Math.max(
-                                earliest,
-                                last + minimumInterval
-                        );
-            }
-
-            scheduledAt =
-                    earliest;
-
-            LAST_SCHEDULED.put(
-                    conversationKey,
-                    scheduledAt
-            );
-
-            prefs.edit()
-                    .putLong(
-                            queueKey,
-                            scheduledAt
-                    )
-                    .apply();
-
-            if (LAST_SCHEDULED.size() > 300) {
-                LAST_SCHEDULED.clear();
-
-                LAST_SCHEDULED.put(
-                        conversationKey,
-                        scheduledAt
-                );
-            }
-        }
-
-        long delay =
-                Math.max(
-                        0L,
-                        scheduledAt - now
-                );
-
-        HANDLER.postDelayed(
-                () -> sendNow(
-                        appContext,
-                        notification,
-                        message
-                ),
-                delay
-        );
-
-        return true;
+        // Envio imediato: não criar fila nem marcar como enviada antes do
+        // PendingIntent do WhatsApp ser realmente executado.
+        return sendNow(context.getApplicationContext(), notification, message.trim());
     }
 
     private static final class ReplyActionInfo {
@@ -222,71 +99,72 @@ public class WhatsAppReply {
             return false;
         }
 
-        boolean foundFreeFormInput = false;
-        for (Notification.Action action : actions) {
-            if (action == null || action.actionIntent == null) continue;
+        Notification.Action bestAction = null;
+        RemoteInput bestInput = null;
+        int bestScore = Integer.MIN_VALUE;
+        int actionIndex = 0;
 
+        for (Notification.Action action : actions) {
+            int currentIndex = actionIndex++;
+            if (action == null || action.actionIntent == null) continue;
             RemoteInput[] inputs = action.getRemoteInputs();
-            if (inputs == null || inputs.length == 0) continue;
+            if (inputs == null) continue;
 
             for (RemoteInput input : inputs) {
                 if (input == null || !input.getAllowFreeFormInput()) continue;
-                foundFreeFormInput = true;
-
-                try {
-                    Intent intent =
-                            new Intent();
-
-                    Bundle results =
-                            new Bundle();
-
-                    results.putCharSequence(
-                            input.getResultKey(),
-                            message
-                    );
-
-                    RemoteInput.addResultsToIntent(
-                            new RemoteInput[]{input},
-                            intent,
-                            results
-                    );
-
-                    // Registre ANTES de disparar o PendingIntent. Em alguns
-                    // aparelhos o callback da nova notificação pode chegar quase
-                    // imediatamente e, se o registro vier depois, a própria
-                    // resposta do bot pode ser tratada como entrada.
-                    rememberSent(
-                            context,
-                            notification,
-                            message
-                    );
-
-                    try {
-                        action.actionIntent.send(context, 0, intent);
-                        ConversationStore.recordOutgoing(context, notification, message);
-                        recordDiagnostic(context, "ENVIO ACEITO pelo Android: PendingIntent executado");
-                    } catch (PendingIntent.CanceledException e) {
-                        forgetSent(context, notification);
-                        recordDiagnostic(context, "FALHA NO ENVIO: PendingIntent cancelado antes da execução");
-                        return false;
-                    } catch (SecurityException e) {
-                        forgetSent(context, notification);
-                        recordDiagnostic(context, "FALHA NO ENVIO: bloqueio de segurança ao executar PendingIntent");
-                        return false;
-                    }
-                    return true;
-                } catch (Exception e) {
-                    forgetSent(context, notification);
-                    recordDiagnostic(context, "FALHA NO ENVIO: exceção " + e.getClass().getSimpleName());
-                    return false;
+                int score = 0;
+                CharSequence title = action.title;
+                String label = title == null ? "" : title.toString().toLowerCase(Locale.ROOT);
+                if (label.contains("reply") || label.contains("responder")
+                        || label.contains("responder")) score += 100;
+                if (android.os.Build.VERSION.SDK_INT >= 28
+                        && action.getSemanticAction() == Notification.Action.SEMANTIC_ACTION_REPLY) {
+                    score += 200;
+                }
+                // Em empate, preservar a ordem original apresentada pelo WhatsApp.
+                score -= currentIndex;
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestAction = action;
+                    bestInput = input;
                 }
             }
         }
 
-        recordDiagnostic(context, foundFreeFormInput
-                ? "FALHA NO ENVIO: ação de resposta sem PendingIntent utilizável"
-                : "FALHA NO ENVIO: RemoteInput de texto livre desapareceu antes do envio");
-        return false;
+        if (bestAction == null || bestInput == null) {
+            ReplyActionInfo info = inspectReplyActions(notification);
+            recordDiagnostic(context, "FALHA NO ENVIO: nenhuma ação com texto livre; ações="
+                    + info.actions + ", ações com Intent=" + info.actionsWithIntent
+                    + ", RemoteInputs=" + info.remoteInputs + ", texto livre=" + info.freeFormInputs);
+            return false;
+        }
+
+        try {
+            Intent intent = new Intent();
+            Bundle results = new Bundle();
+            results.putCharSequence(bestInput.getResultKey(), message);
+            RemoteInput.addResultsToIntent(new RemoteInput[]{bestInput}, intent, results);
+
+            rememberSent(context, notification, message);
+            try {
+                bestAction.actionIntent.send(context, 0, intent);
+                ConversationStore.recordOutgoing(context, notification, message);
+                recordDiagnostic(context, "ENVIO ACEITO pelo Android: ação de resposta selecionada e PendingIntent executado");
+                return true;
+            } catch (PendingIntent.CanceledException e) {
+                forgetSent(context, notification);
+                recordDiagnostic(context, "FALHA NO ENVIO: PendingIntent cancelado antes da execução");
+                return false;
+            } catch (SecurityException e) {
+                forgetSent(context, notification);
+                recordDiagnostic(context, "FALHA NO ENVIO: bloqueio de segurança ao executar PendingIntent");
+                return false;
+            }
+        } catch (Exception e) {
+            forgetSent(context, notification);
+            recordDiagnostic(context, "FALHA NO ENVIO: exceção " + e.getClass().getSimpleName());
+            return false;
+        }
     }
 
     public static boolean hasRecentOutgoing(

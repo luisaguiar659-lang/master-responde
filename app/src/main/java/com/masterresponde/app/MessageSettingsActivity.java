@@ -189,6 +189,13 @@ public class MessageSettingsActivity extends Activity {
                 content
         );
 
+        Button aiButton = actionButton("CONFIGURAR CHATGPT / IA", true);
+        aiButton.setOnClickListener(v -> startActivity(new android.content.Intent(
+                this, AiSettingsActivity.class
+        )));
+        content.addView(aiButton);
+        gap(content, 10);
+
         addSection(
                 content,
                 "GATILHOS RECEBIDOS"

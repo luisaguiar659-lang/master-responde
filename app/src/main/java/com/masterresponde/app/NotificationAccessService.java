@@ -1625,55 +1625,90 @@ public class NotificationAccessService extends NotificationListenerService {
             return;
         }
 
-        try {
-            JSONArray rules = new JSONArray(
-                    prefs.getString("text_rules", "[]")
+        // Usa o mesmo armazenamento e o mesmo motor da tela REGRAS.
+        // RulesActivity grava em RuleEngine.KEY_RULES ("rules"); a leitura
+        // antiga de "text_rules" fazia os gatilhos cadastrados na tela nunca
+        // chegarem a este processamento.
+        JSONArray rules = RuleEngine.load(prefs);
+        for (int i = 0; i < rules.length(); i++) {
+            JSONObject rule = rules.optJSONObject(i);
+            if (rule == null) continue;
+
+            String reason = RuleEngine.blockReason(
+                    rule,
+                    incoming,
+                    RuleEngine.nowMinutes()
             );
+            if (reason != null) continue;
 
-            for (int i = 0; i < rules.length(); i++) {
-                JSONObject rule = rules.optJSONObject(i);
-                if (rule == null) continue;
-                if (!rule.optBoolean("enabled", true)) continue;
+            String ruleId = rule.optString("id", String.valueOf(i));
+            String contactName = privateTitle;
+            String response = RuleEngine.render(
+                    rule.optString("reply", ""),
+                    contactName
+            );
+            if (response.isEmpty()) continue;
 
-                String trigger = normalize(
-                        rule.optString("trigger", "")
-                );
+            boolean sent = sendSingleWithProtection(
+                    notification,
+                    notificationKey,
+                    "rule|" + ruleId,
+                    incoming,
+                    response
+            );
+            if (sent) {
+                RuleEngine.recordHit(prefs, ruleId);
+            }
+            return;
+        }
 
-                boolean exact = rule.optBoolean("exact", false);
-                if (trigger.isEmpty()) continue;
+        // Segunda camada: somente após todas as regras e fluxos existentes.
+        requestAiReply(notification, notificationKey, incoming);
+    }
 
-                boolean match = exact
-                        ? incoming.equals(trigger)
-                        : incoming.contains(trigger);
+    private void requestAiReply(Notification notification, String notificationKey, String incoming) {
+        SharedPreferences aiPrefs = getSharedPreferences("master_responde", MODE_PRIVATE);
+        if (!aiPrefs.getBoolean("ai_enabled", false)) return;
+        if (new SecureStore(this).get("openai_api_key").trim().isEmpty()) return;
 
-                if (!match) continue;
+        String contact = privateContactKey(notification);
+        String cooldownKey = "ai_last_request_" + contact;
+        long now = System.currentTimeMillis();
+        long last = aiPrefs.getLong(cooldownKey, 0L);
+        if (last > 0L && now - last < 8000L) return;
+        aiPrefs.edit().putLong(cooldownKey, now).apply();
 
-                String ruleId = rule.optString("id", String.valueOf(i));
-                String categoryId = rule.optString("category_id", "");
-
-                // v1.13.1: categorias de MÍDIAS são exclusivas do menu @infor
-                // em grupos. Regras privadas antigas com categoria ficam
-                // ignoradas e não enviam nada.
-                if (!categoryId.isEmpty()) {
-                    continue;
-                }
-
-                String response = rule.optString("reply", "").trim();
-
-                if (!response.isEmpty()) {
-                    sendSingleWithProtection(
-                            notification,
-                            notificationKey,
-                            "rule|" + ruleId,
-                            incoming,
-                            response
-                    );
-                }
-
-                return;
+        updateStatus("IA: preparando resposta...");
+        ChatGptClient.generate(this, incoming, new ChatGptClient.Callback() {
+            @Override public void onSuccess(String answer) {
+                handler.post(() -> {
+                    SharedPreferences current = getSharedPreferences("master_responde", MODE_PRIVATE);
+                    if (!current.getBoolean("ai_enabled", false)) return;
+                    String safeAnswer = answer == null ? "" : answer.trim();
+                    if (safeAnswer.isEmpty()) return;
+                    sendSingleWithProtection(notification, notificationKey, "chatgpt", incoming, safeAnswer);
+                });
             }
 
+            @Override public void onError(String message) {
+                handler.post(() -> {
+                    updateStatus("IA indisponível: " + message);
+                    EventLog.add(NotificationAccessService.this, "FALHA NA IA", "ChatGPT",
+                            "Não foi possível gerar uma resposta.", "NÃO ENVIADA");
+                });
+            }
+        });
+    }
+
+    private String fingerprintKey(String value) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] bytes = digest.digest(value.getBytes(StandardCharsets.UTF_8));
+            StringBuilder out = new StringBuilder(32);
+            for (int i = 0; i < 16; i++) out.append(String.format(Locale.ROOT, "%02x", bytes[i] & 0xff));
+            return out.toString();
         } catch (Exception ignored) {
+            return Integer.toHexString(value.hashCode());
         }
     }
 
@@ -1729,11 +1764,6 @@ public class NotificationAccessService extends NotificationListenerService {
                         + "|"
                         + incoming;
 
-        String contentFingerprint =
-                contactKey
-                        + "|"
-                        + incoming;
-
         synchronized (SEND_LOCK) {
             long now =
                     System.currentTimeMillis();
@@ -1756,63 +1786,29 @@ public class NotificationAccessService extends NotificationListenerService {
                             duplicateWindow,
                             AutomationTiming.getMilliseconds(prefs, AutomationTiming.KEY_PRIVATE_EVENT_TTL_MS, AutomationTiming.DEFAULT_PRIVATE_EVENT_TTL_MS)
                     )
-                            : duplicateWindow;
+                            : Math.max(5000L, duplicateWindow);
 
-            if (eventSeen != null
-                    && now - eventSeen < eventWindow) {
+            // Persistência evita que a mesma mensagem seja reprocessada
+            // quando o Android recria o serviço ou o WhatsApp republica a notificação.
+            String persistedEventKey = "private_event_seen_" + fingerprintKey(eventFingerprint);
+            long persistedEventTime = prefs.getLong(persistedEventKey, 0L);
+
+            if ((eventSeen != null && now - eventSeen < eventWindow)
+                    || (persistedEventTime > 0L && now - persistedEventTime < eventWindow)) {
+                PRIVATE_RECENT.put(eventFingerprint, now);
                 return true;
             }
 
-            // Segunda proteção para atualizações rápidas da mesma
-            // notificação onde o WhatsApp troca key/when.
-            String privateContentKey =
-                    "last_private_content_fingerprint_"
-                            + contactKey;
-
-            String privateContentTimeKey =
-                    "last_private_content_fingerprint_time_"
-                            + contactKey;
-
-            String lastContent =
-                    prefs.getString(
-                            privateContentKey,
-                            ""
-                    );
-
-            long lastContentTime =
-                    prefs.getLong(
-                            privateContentTimeKey,
-                            0L
-                    );
-
-            if (contentFingerprint.equals(
-                    lastContent
-            )
-                    && now - lastContentTime < duplicateWindow) {
-
-                PRIVATE_RECENT.put(
-                        eventFingerprint,
-                        now
-                );
-
-                return true;
-            }
-
-            // Reserva a mensagem antes de qualquer resposta.
+            // A deduplicação usa a identidade do evento (timestamp da
+            // mensagem + contato). Não bloqueamos apenas pelo texto: clientes
+            // podem enviar o mesmo gatilho legitimamente mais de uma vez.
             PRIVATE_RECENT.put(
                     eventFingerprint,
                     now
             );
 
             prefs.edit()
-                    .putString(
-                            privateContentKey,
-                            contentFingerprint
-                    )
-                    .putLong(
-                            privateContentTimeKey,
-                            now
-                    )
+                    .putLong(persistedEventKey, now)
                     .apply();
 
             if (PRIVATE_RECENT.size() > 300) {
@@ -3418,7 +3414,7 @@ public class NotificationAccessService extends NotificationListenerService {
         );
     }
 
-    private void sendSingleWithProtection(
+    private boolean sendSingleWithProtection(
             Notification notification,
             String notificationKey,
             String ruleKey,
@@ -3428,9 +3424,14 @@ public class NotificationAccessService extends NotificationListenerService {
         String fingerprint =
                 notificationKey + "|" + ruleKey + "|" + incoming;
 
-        if (!reserveFingerprint(fingerprint)) return;
+        if (!reserveFingerprint(fingerprint)) return false;
 
         boolean sent = reply(notification, message);
+        if (!sent) {
+            // Uma falha do RemoteInput/PendingIntent não pode consumir
+            // o gatilho: libera a reserva para permitir nova tentativa.
+            releaseFingerprint(fingerprint);
+        }
 
         EventLog.add(
                 this,
@@ -3445,8 +3446,26 @@ public class NotificationAccessService extends NotificationListenerService {
         updateStatus(
                 sent
                         ? "Última autoresposta: enviada"
-                        : "Última autoresposta: não disponível"
+                        : "Última autoresposta: falha no envio; gatilho liberado"
         );
+        return sent;
+    }
+
+    private void releaseFingerprint(String fingerprint) {
+        synchronized (SEND_LOCK) {
+            RECENT.remove(fingerprint);
+            SharedPreferences prefs = getSharedPreferences(
+                    "master_responde",
+                    MODE_PRIVATE
+            );
+            String last = prefs.getString("last_rule_fingerprint", "");
+            if (fingerprint.equals(last)) {
+                prefs.edit()
+                        .remove("last_rule_fingerprint")
+                        .remove("last_rule_fingerprint_time")
+                        .commit();
+            }
+        }
     }
 
     private void sendSequenceWithProtection(
