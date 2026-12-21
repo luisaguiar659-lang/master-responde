@@ -29,7 +29,7 @@ public final class ChatGptClient {
         SecureStore store = new SecureStore(context.getApplicationContext());
         String apiKey = store.get("openai_api_key");
         String model = context.getSharedPreferences("master_responde", Context.MODE_PRIVATE)
-                .getString("ai_model", "gpt-6.3-astra");
+                .getString("ai_model", "gpt-6-luna");
         String instructions = context.getSharedPreferences("master_responde", Context.MODE_PRIVATE)
                 .getString("ai_instructions",
                         "Você é o assistente virtual da empresa. Responda em português brasileiro, com educação, clareza e objetividade. Não invente preços, prazos, dados de clientes ou informações que não foram fornecidas. Quando não souber, diga que vai encaminhar para um atendente. Responda somente com a mensagem que será enviada ao cliente.");
@@ -50,7 +50,7 @@ public final class ChatGptClient {
                 }
 
                 JSONObject body = new JSONObject();
-                body.put("model", model == null || model.trim().isEmpty() ? "gpt-6.3-astra" : model.trim());
+                body.put("model", model == null || model.trim().isEmpty() ? "gpt-6-luna" : model.trim());
                 body.put("instructions", instructions == null ? "" : instructions.trim());
                 body.put("input", message.trim());
                 body.put("max_output_tokens", 220);
