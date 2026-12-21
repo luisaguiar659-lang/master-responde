@@ -65,7 +65,7 @@ public class AiSettingsActivity extends Activity {
         apiKey.setText(new SecureStore(this).get("openai_api_key"));
 
         model = addField(content, "Modelo", false);
-        model.setText(prefs.getString("ai_model", "gpt-6.3-astra"));
+        model.setText(prefs.getString("ai_model", "gpt-6-luna"));
 
         instructions = addField(content, "Instruções da IA", false);
         instructions.setMinLines(5);
@@ -132,7 +132,7 @@ public class AiSettingsActivity extends Activity {
         }
         prefs.edit()
                 .putBoolean("ai_enabled", enabled.isChecked())
-                .putString("ai_model", model.getText().toString().trim().isEmpty() ? "gpt-6.3-astra" : model.getText().toString().trim())
+                .putString("ai_model", model.getText().toString().trim().isEmpty() ? "gpt-6-luna" : model.getText().toString().trim())
                 .putString("ai_instructions", instructions.getText().toString().trim())
                 .apply();
         Toast.makeText(this, "Configurações da IA salvas.", Toast.LENGTH_SHORT).show();
@@ -146,7 +146,7 @@ public class AiSettingsActivity extends Activity {
         }
         Toast.makeText(this, "Testando conexão...", Toast.LENGTH_SHORT).show();
         ChatGptClient.generate(key,
-                model.getText().toString().trim().isEmpty() ? "gpt-6.3-astra" : model.getText().toString().trim(),
+                model.getText().toString().trim().isEmpty() ? "gpt-6-luna" : model.getText().toString().trim(),
                 instructions.getText().toString().trim(),
                 "Responda apenas: conexão funcionando.",
                 new ChatGptClient.Callback() {
