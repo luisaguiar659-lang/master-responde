@@ -60,21 +60,18 @@ public class AiSettingsActivity extends Activity {
         enabled.setChecked(prefs.getBoolean("ai_enabled", false));
         content.addView(enabled);
 
-        apiKey = field("Chave da API OpenAI", true);
+        apiKey = addField(content, "Chave da API OpenAI", true);
         apiKey.setHint("Cole sua chave sk-...");
         apiKey.setText(new SecureStore(this).get("openai_api_key"));
-        content.addView(apiKey);
 
-        model = field("Modelo", false);
+        model = addField(content, "Modelo", false);
         model.setText(prefs.getString("ai_model", "gpt-6.3-astra"));
-        content.addView(model);
 
-        instructions = field("Instruções da IA", false);
+        instructions = addField(content, "Instruções da IA", false);
         instructions.setMinLines(5);
         instructions.setGravity(Gravity.TOP);
         instructions.setText(prefs.getString("ai_instructions",
                 "Você é o assistente virtual da empresa. Responda em português brasileiro, com educação, clareza e objetividade. Não invente preços, prazos ou informações. Quando não souber, diga que vai encaminhar para um atendente. Responda somente com a mensagem que será enviada ao cliente."));
-        content.addView(instructions);
 
         TextView warning = new TextView(this);
         warning.setText("A chave será criptografada com Android Keystore neste aparelho. Como o aplicativo faz a chamada diretamente, uma pessoa com acesso avançado ao aparelho ainda pode tentar extraí-la. A API pode gerar cobranças conforme o uso.");
@@ -95,23 +92,21 @@ public class AiSettingsActivity extends Activity {
         setContentView(root);
     }
 
-    private EditText field(String label, boolean secret) {
-        LinearLayout wrapper = new LinearLayout(this);
-        wrapper.setOrientation(LinearLayout.VERTICAL);
+    private EditText addField(LinearLayout parent, String label, boolean secret) {
         TextView title = new TextView(this);
         title.setText(label);
         title.setTextColor(Color.WHITE);
         title.setTextSize(14);
         title.setPadding(0, dp(12), 0, dp(4));
-        wrapper.addView(title);
+        parent.addView(title);
+
         EditText input = new EditText(this);
         input.setTextColor(Color.WHITE);
         input.setHintTextColor(Color.GRAY);
         input.setTextSize(14);
-        input.setSingleLine(!label.equals("Instruções da IA"));
+        input.setSingleLine(!"Instruções da IA".equals(label));
         if (secret) input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        wrapper.addView(input);
-        // The wrapper is returned through the input's parent when added below.
+        parent.addView(input);
         return input;
     }
 
