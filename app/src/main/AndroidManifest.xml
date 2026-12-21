@@ -82,6 +82,11 @@
             android:exported="false"/>
 
         <activity
+            android:name=".AiSettingsActivity"
+            android:screenOrientation="portrait"
+            android:exported="false"/>
+
+        <activity
             android:name=".MessageSettingsActivity"
             android:screenOrientation="portrait"
             android:exported="false"/>
