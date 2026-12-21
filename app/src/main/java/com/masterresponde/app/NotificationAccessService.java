@@ -1675,6 +1675,43 @@ public class NotificationAccessService extends NotificationListenerService {
 
         } catch (Exception ignored) {
         }
+
+        // Segunda camada: somente após todas as regras e fluxos existentes.
+        requestAiReply(notification, notificationKey, incoming);
+    }
+
+    private void requestAiReply(Notification notification, String notificationKey, String incoming) {
+        SharedPreferences aiPrefs = getSharedPreferences("master_responde", MODE_PRIVATE);
+        if (!aiPrefs.getBoolean("ai_enabled", false)) return;
+        if (new SecureStore(this).get("openai_api_key").trim().isEmpty()) return;
+
+        String contact = privateContactKey(notification);
+        String cooldownKey = "ai_last_request_" + contact;
+        long now = System.currentTimeMillis();
+        long last = aiPrefs.getLong(cooldownKey, 0L);
+        if (last > 0L && now - last < 8000L) return;
+        aiPrefs.edit().putLong(cooldownKey, now).apply();
+
+        updateStatus("IA: preparando resposta...");
+        ChatGptClient.generate(this, incoming, new ChatGptClient.Callback() {
+            @Override public void onSuccess(String answer) {
+                handler.post(() -> {
+                    SharedPreferences current = getSharedPreferences("master_responde", MODE_PRIVATE);
+                    if (!current.getBoolean("ai_enabled", false)) return;
+                    String safeAnswer = answer == null ? "" : answer.trim();
+                    if (safeAnswer.isEmpty()) return;
+                    sendSingleWithProtection(notification, notificationKey, "chatgpt", incoming, safeAnswer);
+                });
+            }
+
+            @Override public void onError(String message) {
+                handler.post(() -> {
+                    updateStatus("IA indisponível: " + message);
+                    EventLog.add(NotificationAccessService.this, "FALHA NA IA", "ChatGPT",
+                            "Não foi possível gerar uma resposta.", "NÃO ENVIADA");
+                });
+            }
+        });
     }
 
     private boolean isDuplicatePrivateMessage(
