@@ -1714,6 +1714,18 @@ public class NotificationAccessService extends NotificationListenerService {
         });
     }
 
+    private String fingerprintKey(String value) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] bytes = digest.digest(value.getBytes(StandardCharsets.UTF_8));
+            StringBuilder out = new StringBuilder(32);
+            for (int i = 0; i < 16; i++) out.append(String.format(Locale.ROOT, "%02x", bytes[i] & 0xff));
+            return out.toString();
+        } catch (Exception ignored) {
+            return Integer.toHexString(value.hashCode());
+        }
+    }
+
     private boolean isDuplicatePrivateMessage(
             Notification notification,
             String notificationKey,
@@ -1793,10 +1805,16 @@ public class NotificationAccessService extends NotificationListenerService {
                             duplicateWindow,
                             AutomationTiming.getMilliseconds(prefs, AutomationTiming.KEY_PRIVATE_EVENT_TTL_MS, AutomationTiming.DEFAULT_PRIVATE_EVENT_TTL_MS)
                     )
-                            : duplicateWindow;
+                            : Math.max(5000L, duplicateWindow);
 
-            if (eventSeen != null
-                    && now - eventSeen < eventWindow) {
+            // Persistência evita que a mesma mensagem seja reprocessada
+            // quando o Android recria o serviço ou o WhatsApp republica a notificação.
+            String persistedEventKey = "private_event_seen_" + fingerprintKey(eventFingerprint);
+            long persistedEventTime = prefs.getLong(persistedEventKey, 0L);
+
+            if ((eventSeen != null && now - eventSeen < eventWindow)
+                    || (persistedEventTime > 0L && now - persistedEventTime < eventWindow)) {
+                PRIVATE_RECENT.put(eventFingerprint, now);
                 return true;
             }
 
@@ -1850,6 +1868,7 @@ public class NotificationAccessService extends NotificationListenerService {
                             privateContentTimeKey,
                             now
                     )
+                    .putLong(persistedEventKey, now)
                     .apply();
 
             if (PRIVATE_RECENT.size() > 300) {
