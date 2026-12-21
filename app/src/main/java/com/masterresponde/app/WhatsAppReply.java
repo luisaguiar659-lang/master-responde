@@ -22,24 +22,12 @@ public class WhatsAppReply {
     public static final String KEY_LAST_SEND_DIAGNOSTIC = "last_send_diagnostic";
     public static final String KEY_LAST_SEND_DIAGNOSTIC_TIME = "last_send_diagnostic_time";
 
-    private static final Object LOCK =
-            new Object();
-
-    private static final Handler HANDLER =
-            new Handler(
-                    Looper.getMainLooper()
-            );
-
-    private static final Map<String, Long> LAST_SCHEDULED =
-            new ConcurrentHashMap<>();
-
     public static boolean send(
             Context context,
             Notification notification,
             String message
     ) {
         if (context == null) return false;
-
         if (notification == null) {
             recordDiagnostic(context, "FALHA: notificação original ausente");
             return false;
@@ -51,126 +39,15 @@ public class WhatsAppReply {
 
         ReplyActionInfo actionInfo = inspectReplyActions(notification);
         if (actionInfo.freeFormInputs == 0) {
-            recordDiagnostic(context, "FALHA: sem RemoteInput de texto livre; ações="
-                    + actionInfo.actions + ", RemoteInputs=" + actionInfo.remoteInputs);
+            recordDiagnostic(context, "FALHA: notificação sem campo de resposta; ações="
+                    + actionInfo.actions + ", ações com Intent=" + actionInfo.actionsWithIntent
+                    + ", RemoteInputs=" + actionInfo.remoteInputs);
             return false;
         }
-        recordDiagnostic(context, "RESPOSTA AGENDADA: ação=" + actionInfo.actions
-                + ", RemoteInputs=" + actionInfo.remoteInputs
-                + ", texto livre=" + actionInfo.freeFormInputs);
 
-        Context appContext =
-                context.getApplicationContext();
-
-        SharedPreferences prefs =
-                appContext.getSharedPreferences(
-                        "master_responde",
-                        Context.MODE_PRIVATE
-                );
-
-        long replyDelay =
-                MessageSettings.getMilliseconds(
-                        prefs,
-                        MessageSettings.KEY_REPLY_DELAY_SECONDS,
-                        MessageSettings.DEFAULT_REPLY_DELAY_SECONDS
-                );
-
-        long minimumInterval =
-                MessageSettings.getMilliseconds(
-                        prefs,
-                        MessageSettings.KEY_MIN_REPLY_INTERVAL_SECONDS,
-                        MessageSettings.DEFAULT_MIN_REPLY_INTERVAL_SECONDS
-                );
-
-        String conversationKey =
-                conversationKey(
-                        notification
-                );
-
-        long now =
-                System.currentTimeMillis();
-
-        long scheduledAt;
-
-        String queueKey =
-                "reply_queue_"
-                        + hashKey(
-                        conversationKey
-                );
-
-        synchronized (LOCK) {
-            Long memoryLast =
-                    LAST_SCHEDULED.get(
-                            conversationKey
-                    );
-
-            long persistentLast =
-                    prefs.getLong(
-                            queueKey,
-                            0L
-                    );
-
-            long last =
-                    persistentLast;
-
-            if (memoryLast != null
-                    && memoryLast > last) {
-                last =
-                        memoryLast;
-            }
-
-            long earliest =
-                    now + replyDelay;
-
-            if (last > 0L) {
-                earliest =
-                        Math.max(
-                                earliest,
-                                last + minimumInterval
-                        );
-            }
-
-            scheduledAt =
-                    earliest;
-
-            LAST_SCHEDULED.put(
-                    conversationKey,
-                    scheduledAt
-            );
-
-            prefs.edit()
-                    .putLong(
-                            queueKey,
-                            scheduledAt
-                    )
-                    .apply();
-
-            if (LAST_SCHEDULED.size() > 300) {
-                LAST_SCHEDULED.clear();
-
-                LAST_SCHEDULED.put(
-                        conversationKey,
-                        scheduledAt
-                );
-            }
-        }
-
-        long delay =
-                Math.max(
-                        0L,
-                        scheduledAt - now
-                );
-
-        HANDLER.postDelayed(
-                () -> sendNow(
-                        appContext,
-                        notification,
-                        message
-                ),
-                delay
-        );
-
-        return true;
+        // Envio imediato: não criar fila nem marcar como enviada antes do
+        // PendingIntent do WhatsApp ser realmente executado.
+        return sendNow(context.getApplicationContext(), notification, message.trim());
     }
 
     private static final class ReplyActionInfo {
