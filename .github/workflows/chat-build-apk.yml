@@ -67,6 +67,10 @@ jobs:
           APK='app/build/outputs/apk/release/app-release.apk'
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          echo "=== CERTIFICADO DO APK (SHA-256) ==="
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK"
+          echo "=== IDENTIDADE DO APLICATIVO ==="
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -E "^(package:|application-label:)" | head -n 3
           echo 'APK Release assinado gerado com sucesso:'
           ls -lh "$APK"
           sha256sum "$APK"
