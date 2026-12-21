@@ -1625,55 +1625,39 @@ public class NotificationAccessService extends NotificationListenerService {
             return;
         }
 
-        try {
-            JSONArray rules = new JSONArray(
-                    prefs.getString("text_rules", "[]")
+        // Usa o mesmo armazenamento e o mesmo motor da tela REGRAS.
+        // RulesActivity grava em RuleEngine.KEY_RULES ("rules"); a leitura
+        // antiga de "text_rules" fazia os gatilhos cadastrados na tela nunca
+        // chegarem a este processamento.
+        JSONArray rules = RuleEngine.load(prefs);
+        for (int i = 0; i < rules.length(); i++) {
+            JSONObject rule = rules.optJSONObject(i);
+            if (rule == null) continue;
+
+            String reason = RuleEngine.blockReason(
+                    rule,
+                    incoming,
+                    RuleEngine.nowMinutes()
             );
+            if (reason != null) continue;
 
-            for (int i = 0; i < rules.length(); i++) {
-                JSONObject rule = rules.optJSONObject(i);
-                if (rule == null) continue;
-                if (!rule.optBoolean("enabled", true)) continue;
+            String ruleId = rule.optString("id", String.valueOf(i));
+            String contactName = privateTitle;
+            String response = RuleEngine.render(
+                    rule.optString("reply", ""),
+                    contactName
+            );
+            if (response.isEmpty()) continue;
 
-                String trigger = normalize(
-                        rule.optString("trigger", "")
-                );
-
-                boolean exact = rule.optBoolean("exact", false);
-                if (trigger.isEmpty()) continue;
-
-                boolean match = exact
-                        ? incoming.equals(trigger)
-                        : incoming.contains(trigger);
-
-                if (!match) continue;
-
-                String ruleId = rule.optString("id", String.valueOf(i));
-                String categoryId = rule.optString("category_id", "");
-
-                // v1.13.1: categorias de MÍDIAS são exclusivas do menu @infor
-                // em grupos. Regras privadas antigas com categoria ficam
-                // ignoradas e não enviam nada.
-                if (!categoryId.isEmpty()) {
-                    continue;
-                }
-
-                String response = rule.optString("reply", "").trim();
-
-                if (!response.isEmpty()) {
-                    sendSingleWithProtection(
-                            notification,
-                            notificationKey,
-                            "rule|" + ruleId,
-                            incoming,
-                            response
-                    );
-                }
-
-                return;
-            }
-
-        } catch (Exception ignored) {
+            RuleEngine.recordHit(prefs, ruleId);
+            sendSingleWithProtection(
+                    notification,
+                    notificationKey,
+                    "rule|" + ruleId,
+                    incoming,
+                    response
+            );
+            return;
         }
 
         // Segunda camada: somente após todas as regras e fluxos existentes.
