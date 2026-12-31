@@ -1626,27 +1626,13 @@ public class NotificationAccessService extends NotificationListenerService {
         }
 
         try {
-            JSONArray rules = new JSONArray(
-                    prefs.getString("text_rules", "[]")
-            );
+            JSONArray rules = RuleEngine.load(prefs);
+            int nowMinutes = RuleEngine.nowMinutes();
 
             for (int i = 0; i < rules.length(); i++) {
                 JSONObject rule = rules.optJSONObject(i);
                 if (rule == null) continue;
-                if (!rule.optBoolean("enabled", true)) continue;
-
-                String trigger = normalize(
-                        rule.optString("trigger", "")
-                );
-
-                boolean exact = rule.optBoolean("exact", false);
-                if (trigger.isEmpty()) continue;
-
-                boolean match = exact
-                        ? incoming.equals(trigger)
-                        : incoming.contains(trigger);
-
-                if (!match) continue;
+                if (RuleEngine.blockReason(rule, incoming, nowMinutes) != null) continue;
 
                 String ruleId = rule.optString("id", String.valueOf(i));
                 String categoryId = rule.optString("category_id", "");
@@ -1660,14 +1646,22 @@ public class NotificationAccessService extends NotificationListenerService {
 
                 String response = rule.optString("reply", "").trim();
 
-                if (!response.isEmpty()) {
+                String contact = privateContactKey(notification);
+
+                if (!response.isEmpty()
+                        && !RuleEngine.coolingDown(prefs, rule, ruleId, contact)) {
+                    CharSequence name = notification.extras == null
+                            ? null
+                            : notification.extras.getCharSequence(Notification.EXTRA_TITLE);
+
                     sendSingleWithProtection(
                             notification,
                             notificationKey,
                             "rule|" + ruleId,
                             incoming,
-                            response
+                            RuleEngine.render(response, name == null ? "" : name.toString())
                     );
+                    RuleEngine.recordHit(prefs, ruleId, contact);
                 }
 
                 return;
