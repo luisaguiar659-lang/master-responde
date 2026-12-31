@@ -12,8 +12,8 @@
         android:allowBackup="false"
         android:label="MASTER RESPONDE"
         android:theme="@style/AppTheme"
-        android:icon="@drawable/ic_launcher_master_responde"
-        android:roundIcon="@drawable/ic_launcher_master_responde">
+        android:icon="@mipmap/ic_launcher_neon"
+        android:roundIcon="@mipmap/ic_launcher_neon">
 
         <activity
             android:name=".MonitoringActivity"

@@ -31,6 +31,13 @@ android {
         }
     }
 
+    sourceSets {
+        main {
+            // Ícone novo gerado no build a partir de app/icon/*.png.b64
+            res.srcDirs += ["$buildDir/generated/iconRes"]
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled false
@@ -39,4 +46,24 @@ android {
         }
     }
 
+}
+
+// Decodifica o novo ícone (arte Master Play Neon) guardado em base64,
+// gerando os PNGs em build/generated/iconRes antes de compilar recursos.
+tasks.register("decodeLauncherIcon") {
+    def iconDir = file("$projectDir/icon")
+    def outDir = file("$buildDir/generated/iconRes/drawable-nodpi")
+    inputs.dir(iconDir)
+    outputs.dir(outDir)
+    doLast {
+        outDir.mkdirs()
+        ["ic_launcher_neon", "ic_launcher_neon_fg"].each { name ->
+            def b64 = new File(iconDir, name + ".png.b64").text.replaceAll("\\s", "")
+            new File(outDir, name + ".png").bytes = b64.decodeBase64()
+        }
+    }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn("decodeLauncherIcon")
 }
