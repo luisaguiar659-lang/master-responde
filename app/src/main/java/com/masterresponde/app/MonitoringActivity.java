@@ -16,11 +16,11 @@ import org.json.JSONArray;
 
 public class MonitoringActivity extends Activity {
     private static final int GREEN = Color.rgb(0, 214, 143);
-    private static final int AMBER = Color.rgb(255, 170, 40);
-    private static final int RED = Color.rgb(255, 100, 90);
-    private static final int CYAN = Color.rgb(0, 200, 255);
-    private static final int PURPLE = Color.rgb(170, 110, 255);
-    private static final int ORANGE = Color.rgb(255, 145, 20);
+    private static final int AMBER = Color.rgb(255, 196, 64);
+    private static final int RED = Color.rgb(255, 196, 64);
+    private static final int CYAN = Color.rgb(0, 242, 100);
+    private static final int PURPLE = Color.rgb(150, 230, 90);
+    private static final int ORANGE = Color.rgb(255, 196, 64);
 
     private LinearLayout content;
     private final Handler refreshHandler = new Handler(Looper.getMainLooper());
@@ -140,7 +140,7 @@ public class MonitoringActivity extends Activity {
         box.addView(v);
         TextView l = new TextView(this);
         l.setText(label);
-        l.setTextColor(Color.rgb(150, 180, 205));
+        l.setTextColor(Color.rgb(52, 195, 90));
         l.setTextSize(11);
         box.addView(l);
         return box;
@@ -149,7 +149,7 @@ public class MonitoringActivity extends Activity {
     private TextView section(String title) {
         TextView t = new TextView(this);
         t.setText(title);
-        t.setTextColor(Color.rgb(255, 145, 20));
+        t.setTextColor(Color.rgb(255, 196, 64));
         t.setTextSize(12);
         t.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         t.setLayoutParams(lp(0, dp(14), 0, dp(4)));

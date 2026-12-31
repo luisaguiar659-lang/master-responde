@@ -108,7 +108,7 @@ public class ConversationInboxActivity extends Activity {
         Cursor c = store.conversations(this, filterStatus, searchText);
         try {
             if (c.getCount() == 0) {
-                list.addView(NeonUi.statusCard(this, "chat", Color.rgb(0, 200, 255),
+                list.addView(NeonUi.statusCard(this, "chat", Color.rgb(0, 242, 100),
                         "Nenhum atendimento encontrado",
                         "Altere a busca ou o filtro para ver outras conversas",
                         "As novas conversas aparecerão aqui quando chegarem."));
@@ -127,16 +127,16 @@ public class ConversationInboxActivity extends Activity {
                 LinearLayout card = new LinearLayout(this);
                 card.setOrientation(LinearLayout.VERTICAL);
                 card.setPadding(dp(14), dp(12), dp(14), dp(12));
-                card.setBackground(roundedBackground(Color.rgb(5, 24, 43),
-                        Color.rgb(0, 160, 220), 12, 1));
+                card.setBackground(roundedBackground(Color.rgb(2, 24, 12),
+                        Color.rgb(0, 209, 80), 12, 1));
                 TextView title = text((kind.equals("group") ? "👥 " : "💬 ") + name +
                         (unread > 0 ? "  •  " + unread + " nova(s)" : ""), 16, Color.WHITE, true);
-                TextView preview = text(last, 13, Color.rgb(185, 205, 220), false);
+                TextView preview = text(last, 13, Color.rgb(185, 215, 193), false);
                 preview.setMaxLines(2);
                 TextView meta = text(ConversationStore.priorityLabel(priority).toUpperCase(Locale.ROOT) +
                         "  •  " + ConversationStore.statusLabel(status) + "  •  " + date(time),
                         11, "URGENT".equals(priority) ? Color.rgb(255, 90, 90) :
-                        ("HIGH".equals(priority) ? Color.rgb(255, 190, 70) : Color.rgb(0, 205, 235)), false);
+                        ("HIGH".equals(priority) ? Color.rgb(255, 196, 64) : Color.rgb(0, 223, 102)), false);
                 card.addView(title);
                 card.addView(preview);
                 card.addView(meta);
@@ -189,7 +189,7 @@ public class ConversationInboxActivity extends Activity {
                 }).show());
         root.addView(priority);
 
-        TextView currentPriority = text("", 12, Color.rgb(255, 190, 70), true);
+        TextView currentPriority = text("", 12, Color.rgb(255, 196, 64), true);
         currentPriority.setTag("current_priority");
         root.addView(currentPriority);
 
@@ -208,7 +208,7 @@ public class ConversationInboxActivity extends Activity {
         TextView currentLabels = text("", 12, Color.rgb(255, 205, 90), true);
         currentLabels.setTag("current_labels");
         root.addView(currentLabels);
-        TextView currentNotes = text("", 12, Color.rgb(190, 210, 225), false);
+        TextView currentNotes = text("", 12, Color.rgb(190, 220, 198), false);
         currentNotes.setTag("current_notes");
         root.addView(currentNotes);
 
@@ -282,8 +282,8 @@ public class ConversationInboxActivity extends Activity {
                 card.setOrientation(LinearLayout.VERTICAL);
                 card.setPadding(dp(12), dp(10), dp(12), dp(10));
                 card.setBackground(roundedBackground(
-                        outgoing ? Color.rgb(8, 48, 55) : Color.rgb(7, 28, 48),
-                        outgoing ? Color.rgb(0, 190, 150) : Color.rgb(0, 145, 210), 10, 1));
+                        outgoing ? Color.rgb(2, 28, 14) : Color.rgb(2, 14, 7),
+                        outgoing ? Color.rgb(0, 190, 150) : Color.rgb(0, 200, 72), 10, 1));
                 card.addView(text((outgoing ? "MASTER RESPONDE" : "CLIENTE") +
                         "  •  " + date(time), 10,
                         outgoing ? Color.rgb(0, 220, 170) : Color.CYAN, true));

@@ -54,20 +54,20 @@ public class NeonAccentView extends View {
 
         if (compact) {
             band(c, w - 40f * density, 5f * density, slant * 0.6f,
-                    Color.argb(220, 0, 220, 255), Color.argb(40, 0, 160, 230));
+                    Color.argb(220, 0, 242, 110), Color.argb(40, 0, 218, 80));
             band(c, w - 28f * density, 8f * density, slant * 0.6f,
-                    Color.argb(255, 255, 145, 20), Color.argb(60, 255, 110, 0));
+                    Color.argb(255, 255, 196, 64), Color.argb(60, 255, 196, 64));
             return;
         }
 
         // faixa azul larga (translúcida)
         band(c, w - 92f * density, 40f * density, slant,
-                Color.argb(120, 0, 150, 255), Color.argb(20, 0, 110, 200));
+                Color.argb(120, 0, 242, 75), Color.argb(20, 0, 190, 55));
         // faixa ciano fina
         band(c, w - 48f * density, 5f * density, slant,
-                Color.argb(230, 0, 220, 255), Color.argb(90, 0, 160, 230));
+                Color.argb(230, 0, 242, 110), Color.argb(90, 0, 218, 80));
         // faixa laranja
         band(c, w - 34f * density, 7f * density, slant,
-                Color.argb(255, 255, 145, 20), Color.argb(150, 255, 110, 0));
+                Color.argb(255, 255, 196, 64), Color.argb(150, 255, 196, 64));
     }
 }

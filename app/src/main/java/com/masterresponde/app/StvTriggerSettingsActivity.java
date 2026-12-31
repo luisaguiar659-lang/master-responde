@@ -35,21 +35,17 @@ public class StvTriggerSettingsActivity extends Activity {
         super.onCreate(state);
         prefs = getSharedPreferences("master_responde_stv", MODE_PRIVATE);
 
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(24, 24, 24, 24);
-        root.setBackgroundColor(Color.rgb(7, 9, 11));
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(16), dp(16), dp(16), dp(24));
+        body.setBackgroundResource(R.drawable.app_background);
 
-        TextView title = new TextView(this);
-        title.setText("GATILHOS STV+");
-        title.setTextColor(Color.WHITE);
-        title.setTextSize(20);
-        title.setGravity(Gravity.CENTER_VERTICAL);
-        root.addView(title);
+        LinearLayout root = NeonUi.card(this);
+        body.addView(root);
 
         TextView hint = new TextView(this);
         hint.setText("Um gatilho por linha. O STV+ começa com frases equivalentes às do MasterFlix, mas identificadas com STV+ para não haver conflito entre os módulos.");
-        hint.setTextColor(Color.LTGRAY);
+        hint.setTextColor(NeonUi.TEXT_DIM);
         hint.setTextSize(14);
         hint.setPadding(0, 12, 0, 16);
         root.addView(hint);
@@ -61,10 +57,10 @@ public class StvTriggerSettingsActivity extends Activity {
         triggers.setGravity(Gravity.TOP | Gravity.START);
         triggers.setMinLines(7);
         triggers.setPadding(16, 16, 16, 16);
-        triggers.setBackgroundColor(Color.rgb(28, 32, 38));
+        
         triggers.setText(prefs.getString(KEY_TRIGGERS, DEFAULT_TRIGGERS));
         root.addView(triggers, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(220)));
 
         Button save = new Button(this);
         save.setText("SALVAR GATILHOS");
@@ -85,6 +81,10 @@ public class StvTriggerSettingsActivity extends Activity {
         restore.setOnClickListener(v -> triggers.setText(DEFAULT_TRIGGERS));
         root.addView(restore);
 
-        setContentView(root);
+        setContentView(NeonUi.wrap(this, "GATILHOS STV+",
+                "Frases que disparam o teste STV+", body));
+    }
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 }

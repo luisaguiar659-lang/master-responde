@@ -40,21 +40,21 @@ public class AttendanceReportsActivity extends Activity {
 
         SQLiteDatabase db = store.getReadableDatabase();
         addMetric(root, "TOTAL DE ATENDIMENTOS", count(db,
-                "SELECT COUNT(*) FROM conversations"), Color.rgb(0, 200, 255));
+                "SELECT COUNT(*) FROM conversations"), Color.rgb(0, 242, 100));
         addMetric(root, "EM ANDAMENTO", count(db,
                 "SELECT COUNT(*) FROM conversations WHERE status='OPEN'"), Color.rgb(0, 210, 160));
         addMetric(root, "AGUARDANDO", count(db,
-                "SELECT COUNT(*) FROM conversations WHERE status='WAITING'"), Color.rgb(255, 190, 70));
+                "SELECT COUNT(*) FROM conversations WHERE status='WAITING'"), Color.rgb(255, 196, 64));
         addMetric(root, "RESOLVIDOS", count(db,
                 "SELECT COUNT(*) FROM conversations WHERE status='RESOLVED'"), Color.rgb(100, 210, 140));
         addMetric(root, "PAUSADOS", count(db,
                 "SELECT COUNT(*) FROM conversations WHERE status='PAUSED'"), Color.LTGRAY);
         addMetric(root, "PRIORIDADE ALTA", count(db,
-                "SELECT COUNT(*) FROM conversations WHERE priority='HIGH'"), Color.rgb(255, 190, 70));
+                "SELECT COUNT(*) FROM conversations WHERE priority='HIGH'"), Color.rgb(255, 196, 64));
         addMetric(root, "URGENTES", count(db,
                 "SELECT COUNT(*) FROM conversations WHERE priority='URGENT'"), Color.rgb(255, 90, 90));
         addMetric(root, "MENSAGENS REGISTRADAS", count(db,
-                "SELECT COUNT(*) FROM messages"), Color.rgb(0, 200, 255));
+                "SELECT COUNT(*) FROM messages"), Color.rgb(0, 242, 100));
 
         Button export = new Button(this);
         export.setText("EXPORTAR HISTÓRICO COMPLETO (CSV)");
@@ -87,7 +87,7 @@ public class AttendanceReportsActivity extends Activity {
         item.setPadding(dp(14), dp(10), dp(14), dp(10));
         android.graphics.drawable.GradientDrawable bg =
                 new android.graphics.drawable.GradientDrawable();
-        bg.setColor(Color.rgb(5, 24, 43));
+        bg.setColor(Color.rgb(2, 24, 12));
         bg.setCornerRadius(dp(10));
         bg.setStroke(dp(1), color);
         item.setBackground(bg);

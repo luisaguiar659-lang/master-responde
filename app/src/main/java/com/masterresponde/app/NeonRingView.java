@@ -46,7 +46,7 @@ public class NeonRingView extends View {
         value.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL));
         value.setTextSize(26f * sd);
 
-        caption.setColor(Color.rgb(205, 222, 235));
+        caption.setColor(Color.rgb(205, 232, 213));
         caption.setTextAlign(Paint.Align.CENTER);
         caption.setTextSize(9f * sd);
     }
@@ -88,7 +88,7 @@ public class NeonRingView extends View {
             return new int[]{Color.rgb(0, 190, 120), Color.rgb(30, 255, 120), Color.rgb(0, 190, 120)};
         }
         if (percent >= 40) {
-            return new int[]{Color.rgb(230, 140, 0), Color.rgb(255, 205, 40), Color.rgb(230, 140, 0)};
+            return new int[]{Color.rgb(255, 196, 64), Color.rgb(255, 205, 40), Color.rgb(255, 196, 64)};
         }
         return new int[]{Color.rgb(200, 30, 60), Color.rgb(255, 90, 100), Color.rgb(200, 30, 60)};
     }

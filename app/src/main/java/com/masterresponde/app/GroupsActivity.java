@@ -48,40 +48,10 @@ public class GroupsActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundResource(R.drawable.app_background);
 
-        LinearLayout header = new LinearLayout(this);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(14), dp(10), dp(14), dp(10));
-        header.setBackgroundResource(R.drawable.header_bg);
+        root.addView(NeonUi.heroHeader(this, "GRUPOS", "Menu rápido por @infor"),
 
-        Button back = new Button(this);
-        back.setText("←");
-        back.setTextColor(Color.WHITE);
-        back.setTextSize(24);
-        back.setBackgroundColor(Color.TRANSPARENT);
-        back.setOnClickListener(v -> finish());
-        header.addView(back, new LinearLayout.LayoutParams(dp(58), dp(54)));
-
-        LinearLayout titles = new LinearLayout(this);
-        titles.setOrientation(LinearLayout.VERTICAL);
-        titles.addView(text("GRUPOS", 21, Color.WHITE, true));
-        titles.addView(text(
-                "Menu rápido por @infor",
-                12,
-                Color.rgb(150, 160, 170),
-                false
-        ));
-        header.addView(titles, new LinearLayout.LayoutParams(0, dp(58), 1f));
-
-        root.addView(header);
-
-        View line = new View(this);
-        line.setBackgroundResource(getResources().getIdentifier(
-                "line", "drawable", getPackageName()));
-        root.addView(line, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(3)));
-
-        ScrollView scroll = new ScrollView(this);
+                new LinearLayout.LayoutParams(-1, dp(104)));
+ScrollView scroll = new ScrollView(this);
 
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -104,7 +74,7 @@ public class GroupsActivity extends Activity {
         command.addView(text(
                 "COMANDO DO GRUPO",
                 11,
-                Color.rgb(255, 150, 0),
+                Color.rgb(255, 196, 64),
                 true
         ));
 
@@ -119,7 +89,7 @@ public class GroupsActivity extends Activity {
                 "No grupo, o MASTER RESPONDE fica em silêncio. " +
                 "Ele abre o menu somente quando alguém envia @infor.",
                 12,
-                Color.rgb(155, 165, 175),
+                Color.rgb(155, 175, 163),
                 false
         ));
 
@@ -159,7 +129,7 @@ public class GroupsActivity extends Activity {
         content.addView(text(
                 "STATUS DAS CATEGORIAS 1 A 4",
                 12,
-                Color.rgb(255, 150, 0),
+                Color.rgb(255, 196, 64),
                 true
         ));
 
@@ -184,8 +154,8 @@ public class GroupsActivity extends Activity {
                             : "● Ainda não configurada em Mídias",
                     12,
                     configured
-                            ? Color.rgb(0, 184, 255)
-                            : Color.rgb(255, 145, 0),
+                            ? Color.rgb(0, 242, 92)
+                            : Color.rgb(255, 196, 64),
                     true
             ));
 
@@ -197,7 +167,7 @@ public class GroupsActivity extends Activity {
                 "Nesta v1.5.6, as opções 7, 8 e 0 aparecem no menu, " +
                 "mas ainda não executam automações. Elas entram nas próximas etapas.",
                 12,
-                Color.rgb(140, 150, 160),
+                Color.rgb(140, 160, 148),
                 false
         ));
     }
@@ -243,12 +213,7 @@ public class GroupsActivity extends Activity {
     }
 
     private LinearLayout card() {
-        LinearLayout c = new LinearLayout(this);
-        c.setOrientation(LinearLayout.VERTICAL);
-        c.setPadding(dp(15), dp(15), dp(15), dp(15));
-        c.setBackgroundResource(getResources().getIdentifier(
-                "card", "drawable", getPackageName()));
-        return c;
+        return NeonUi.card(this);
     }
 
     private TextView text(String value, int size, int color, boolean bold) {

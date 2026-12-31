@@ -58,102 +58,12 @@ public class SigmaPanelSettingsActivity extends Activity {
                 )
         );
 
-        LinearLayout header =
-                new LinearLayout(
-                        this
-                );
+        root.addView(NeonUi.heroHeader(this, "PAINEL SIGMA",
 
-        header.setOrientation(
-                LinearLayout.HORIZONTAL
-        );
+                "Perfil do painel usado pelas automações"),
 
-        header.setGravity(
-                Gravity.CENTER_VERTICAL
-        );
+                new LinearLayout.LayoutParams(-1, dp(104)));
 
-        header.setPadding(
-                dp(12),
-                dp(8),
-                dp(12),
-                dp(8)
-        );
-
-        Button back =
-                new Button(
-                        this
-                );
-
-        back.setText(
-                "←"
-        );
-
-        back.setTextColor(
-                Color.WHITE
-        );
-
-        back.setTextSize(
-                24
-        );
-
-        back.setBackgroundColor(
-                Color.TRANSPARENT
-        );
-
-        back.setOnClickListener(
-                v -> finish()
-        );
-
-        header.addView(
-                back,
-                new LinearLayout.LayoutParams(
-                        dp(58),
-                        dp(54)
-                )
-        );
-
-        LinearLayout title =
-                new LinearLayout(
-                        this
-                );
-
-        title.setOrientation(
-                LinearLayout.VERTICAL
-        );
-
-        title.addView(
-                text(
-                        "PAINEL SIGMA",
-                        21,
-                        Color.WHITE,
-                        true
-                )
-        );
-
-        title.addView(
-                text(
-                        "Perfil do painel usado pelas automações",
-                        12,
-                        Color.rgb(
-                                150,
-                                160,
-                                170
-                        ),
-                        false
-                )
-        );
-
-        header.addView(
-                title,
-                new LinearLayout.LayoutParams(
-                        0,
-                        dp(58),
-                        1f
-                )
-        );
-
-        root.addView(
-                header
-        );
 
         ScrollView scroll =
                 new ScrollView(
@@ -426,6 +336,7 @@ public class SigmaPanelSettingsActivity extends Activity {
         setContentView(
                 root
         );
+        NeonUi.watch(root);
     }
 
     private void saveProfile() {
@@ -580,51 +491,7 @@ public class SigmaPanelSettingsActivity extends Activity {
     }
 
     private LinearLayout card() {
-        LinearLayout card =
-                new LinearLayout(
-                        this
-                );
-
-        card.setOrientation(
-                LinearLayout.VERTICAL
-        );
-
-        card.setPadding(
-                dp(16),
-                dp(14),
-                dp(16),
-                dp(14)
-        );
-
-        GradientDrawable background =
-                new GradientDrawable();
-
-        background.setColor(
-                Color.rgb(
-                        14,
-                        19,
-                        26
-                )
-        );
-
-        background.setCornerRadius(
-                dp(16)
-        );
-
-        background.setStroke(
-                dp(1),
-                Color.rgb(
-                        52,
-                        69,
-                        84
-                )
-        );
-
-        card.setBackground(
-                background
-        );
-
-        return card;
+        return NeonUi.card(this);
     }
 
     private TextView sectionText(

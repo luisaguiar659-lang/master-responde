@@ -2,7 +2,9 @@ package com.masterresponde.app;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.net.Uri;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.text.InputType;
@@ -20,9 +22,21 @@ import android.widget.Toast;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 public class RulesActivity extends Activity {
@@ -147,8 +161,16 @@ public class RulesActivity extends Activity {
 
     };
 
+    private static final int REQUEST_EXPORT_RULES = 7201;
+    private static final int REQUEST_IMPORT_RULES = 7202;
+    private static final int FILTER_ALL = 0;
+    private static final int FILTER_ACTIVE = 1;
+    private static final int FILTER_PAUSED = 2;
+
     private SharedPreferences prefs;
     private LinearLayout content;
+    private String searchQuery = "";
+    private int filterMode = FILTER_ALL;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -169,40 +191,10 @@ public class RulesActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundResource(R.drawable.app_background);
 
-        LinearLayout header = new LinearLayout(this);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(14), dp(10), dp(14), dp(10));
-        header.setBackgroundResource(R.drawable.header_bg);
+        root.addView(NeonUi.heroHeader(this, "REGRAS", "Respostas automáticas inteligentes"),
 
-        Button back = new Button(this);
-        back.setText("←");
-        back.setTextColor(Color.WHITE);
-        back.setTextSize(24);
-        back.setBackgroundColor(Color.TRANSPARENT);
-        back.setOnClickListener(v -> finish());
-        header.addView(back, new LinearLayout.LayoutParams(dp(58), dp(54)));
-
-        LinearLayout titles = new LinearLayout(this);
-        titles.setOrientation(LinearLayout.VERTICAL);
-        titles.addView(text("REGRAS", 21, Color.WHITE, true));
-        titles.addView(text(
-                "Respostas automáticas inteligentes",
-                12,
-                Color.rgb(150, 160, 170),
-                false
-        ));
-        header.addView(titles, new LinearLayout.LayoutParams(0, dp(58), 1f));
-
-        root.addView(header);
-
-        View line = new View(this);
-        line.setBackgroundResource(getResources().getIdentifier(
-                "line", "drawable", getPackageName()));
-        root.addView(line, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(3)));
-
-        ScrollView scroll = new ScrollView(this);
+                new LinearLayout.LayoutParams(-1, dp(104)));
+ScrollView scroll = new ScrollView(this);
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(16), dp(16), dp(16), dp(40));
@@ -226,13 +218,33 @@ public class RulesActivity extends Activity {
         create.setOnClickListener(v -> showRuleDialog(null));
         content.addView(create);
 
-        Button test = actionButton("TESTAR UMA MENSAGEM", false);
+        LinearLayout toolsRow = new LinearLayout(this);
+        toolsRow.setOrientation(LinearLayout.HORIZONTAL);
+        Button test = actionButton("TESTAR", false);
         test.setOnClickListener(v -> showSimulator());
-        content.addView(test);
-
-        Button templates = actionButton("MODELOS PRONTOS", false);
+        toolsRow.addView(test, new LinearLayout.LayoutParams(0, dp(54), 1f));
+        Button templates = actionButton("MODELOS", false);
         templates.setOnClickListener(v -> showTemplates());
-        content.addView(templates);
+        LinearLayout.LayoutParams templatesLp = new LinearLayout.LayoutParams(0, dp(54), 1f);
+        templatesLp.leftMargin = dp(8);
+        toolsRow.addView(templates, templatesLp);
+        Button tools = actionButton("FERRAMENTAS", true);
+        tools.setOnClickListener(v -> showTools());
+        LinearLayout.LayoutParams toolsLp = new LinearLayout.LayoutParams(0, dp(54), 1.2f);
+        toolsLp.leftMargin = dp(8);
+        toolsRow.addView(tools, toolsLp);
+        content.addView(toolsRow);
+
+        gap(10);
+        content.addView(filterChips());
+        if (!searchQuery.isEmpty()) {
+            Button clearSearch = actionButton("BUSCA: \"" + searchQuery + "\"  ✕ LIMPAR", false);
+            clearSearch.setOnClickListener(v -> {
+                searchQuery = "";
+                renderRules();
+            });
+            content.addView(clearSearch);
+        }
 
         gap(12);
 
@@ -241,7 +253,7 @@ public class RulesActivity extends Activity {
                         + "alongamentos (\"oiii\"). Use vírgula para sinônimos e + para exigir várias palavras. "
                         + "A primeira regra da lista que corresponder responde; use as setas para ajustar a prioridade.",
                 12,
-                Color.rgb(145, 155, 165),
+                Color.rgb(145, 165, 153),
                 false
         ));
 
@@ -252,18 +264,21 @@ public class RulesActivity extends Activity {
         if (rules.length() == 0) {
             LinearLayout empty = card();
             empty.addView(text(
-                    "Nenhuma regra cadastrada. Toque em \"MODELOS PRONTOS\" para começar rápido.",
+                    "Nenhuma regra cadastrada. Toque em \"MODELOS\" para começar rápido.",
                     15,
-                    Color.rgb(170, 180, 190),
+                    Color.rgb(170, 190, 178),
                     false
             ));
             content.addView(empty);
             return;
         }
 
+        int shown = 0;
         for (int i = 0; i < rules.length(); i++) {
             JSONObject rule = rules.optJSONObject(i);
             if (rule == null) continue;
+            if (!matchesFilter(rule)) continue;
+            shown++;
 
             final String id = rule.optString("id");
             String trigger = rule.optString("trigger");
@@ -278,13 +293,13 @@ public class RulesActivity extends Activity {
             c.addView(text(
                     "Correspondência: " + modeLabelShort(RuleEngine.modeOf(rule)),
                     11,
-                    Color.rgb(255, 150, 0),
+                    Color.rgb(255, 196, 64),
                     true
             ));
 
             String details = detailsLine(rule);
             if (!details.isEmpty()) {
-                c.addView(text(details, 11, Color.rgb(0, 190, 255), false));
+                c.addView(text(details, 11, Color.rgb(0, 242, 95), false));
             }
 
             String destination;
@@ -310,7 +325,7 @@ public class RulesActivity extends Activity {
             c.addView(text(
                     enabled ? "STATUS: ATIVA" : "STATUS: PAUSADA",
                     11,
-                    enabled ? Color.rgb(0, 214, 143) : Color.rgb(255, 170, 40),
+                    enabled ? Color.rgb(0, 214, 143) : Color.rgb(255, 196, 64),
                     true
             ));
 
@@ -323,7 +338,7 @@ public class RulesActivity extends Activity {
                             + " • última: " + new SimpleDateFormat("dd/MM HH:mm", Locale.getDefault())
                             .format(new Date(last)),
                     11,
-                    Color.rgb(150, 160, 170),
+                    Color.rgb(150, 170, 158),
                     false
             ));
 
@@ -355,6 +370,17 @@ public class RulesActivity extends Activity {
 
             content.addView(c);
             gap(10);
+        }
+
+        if (shown == 0) {
+            LinearLayout empty = card();
+            empty.addView(text(
+                    "Nenhuma regra encontrada com esse filtro/busca.",
+                    15,
+                    Color.rgb(170, 190, 178),
+                    false
+            ));
+            content.addView(empty);
         }
     }
 
@@ -399,7 +425,7 @@ public class RulesActivity extends Activity {
         final EditText to = field("Ativa até (opcional, ex.: 08:00)");
         final EditText cooldown = field("Não repetir para o mesmo contato por (minutos, 0 = sempre)");
         final EditText testMsg = field("Mensagem para testar esta regra");
-        final TextView testResult = text("", 12, Color.rgb(40, 40, 40), false);
+        final TextView testResult = text("", 12, NeonUi.TEXT_SOFT, false);
 
         RuleForm(JSONObject r) {
             reply.setMinLines(3);
@@ -605,7 +631,7 @@ public class RulesActivity extends Activity {
     private void showSimulator() {
         LinearLayout box = dialogBox();
         EditText msg = field("Digite o que o cliente enviaria");
-        TextView result = text("", 13, Color.rgb(40, 40, 40), false);
+        TextView result = text("", 13, NeonUi.TEXT_SOFT, false);
         result.setPadding(0, dp(8), 0, dp(8));
         box.addView(msg);
         box.addView(result);
@@ -720,6 +746,363 @@ public class RulesActivity extends Activity {
                     }
                 })
                 .show();
+    }
+
+    // ------------------------------------------------------------------
+    // Ferramentas de regras
+    // ------------------------------------------------------------------
+
+    private LinearLayout filterChips() {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        String[] labels = {"TODAS", "ATIVAS", "PAUSADAS"};
+        for (int i = 0; i < labels.length; i++) {
+            final int mode = i;
+            Button chip = new Button(this);
+            chip.setText(labels[i]);
+            chip.setTextSize(12);
+            boolean selected = filterMode == mode;
+            chip.setBackground(selected ? NeonUi.pillPrimary(this)
+                    : NeonUi.pillSecondary(this));
+            chip.setTextColor(selected ? Color.rgb(2, 26, 12) : Color.WHITE);
+            chip.setTag("neon_keep");
+            chip.setOnClickListener(v -> {
+                filterMode = mode;
+                renderRules();
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(46), 1f);
+            if (i > 0) lp.leftMargin = dp(8);
+            row.addView(chip, lp);
+        }
+        return row;
+    }
+
+    private boolean matchesFilter(JSONObject rule) {
+        boolean enabled = rule.optBoolean("enabled", true);
+        if (filterMode == FILTER_ACTIVE && !enabled) return false;
+        if (filterMode == FILTER_PAUSED && enabled) return false;
+        if (searchQuery.isEmpty()) return true;
+        String haystack = normalize(rule.optString("trigger") + " "
+                + rule.optString("reply"));
+        return haystack.contains(normalize(searchQuery));
+    }
+
+    private String normalize(String value) {
+        if (value == null) return "";
+        String n = Normalizer.normalize(value.toLowerCase(Locale.ROOT),
+                Normalizer.Form.NFD);
+        return n.replaceAll("\\p{M}", "").trim();
+    }
+
+    private void showTools() {
+        JSONArray rules = loadRules();
+        int active = 0;
+        for (int i = 0; i < rules.length(); i++) {
+            JSONObject r = rules.optJSONObject(i);
+            if (r != null && r.optBoolean("enabled", true)) active++;
+        }
+        String[] options = {
+                "🔎 Buscar regra",
+                "✅ Ativar todas (" + rules.length() + ")",
+                "⏸ Desativar todas",
+                "⬆ Exportar regras (backup)",
+                "⬇ Importar regras",
+                "⚠ Detectar duplicadas e conflitos"
+        };
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Ferramentas de regras")
+                .setMessage(rules.length() + " regra(s) • " + active + " ativa(s) • "
+                        + (rules.length() - active) + " pausada(s)")
+                .setItems(options, (d, which) -> {
+                    if (which == 0) showSearchDialog();
+                    else if (which == 1) confirmSetAllEnabled(true);
+                    else if (which == 2) confirmSetAllEnabled(false);
+                    else if (which == 3) showExportOptions();
+                    else if (which == 4) startImport();
+                    else showConflicts();
+                })
+                .setNegativeButton("FECHAR", null)
+                .create();
+        dialog.show();
+        NeonUi.styleDialog(dialog);
+    }
+
+    private void showSearchDialog() {
+        EditText input = field("Buscar pelo gatilho ou pela resposta");
+        input.setText(searchQuery);
+        input.setSelection(input.getText().length());
+        LinearLayout box = dialogBox();
+        box.addView(input);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Buscar regra")
+                .setView(box)
+                .setNegativeButton("CANCELAR", null)
+                .setNeutralButton("LIMPAR", (d, w) -> {
+                    searchQuery = "";
+                    renderRules();
+                })
+                .setPositiveButton("BUSCAR", (d, w) -> {
+                    searchQuery = input.getText().toString().trim();
+                    renderRules();
+                })
+                .create();
+        dialog.show();
+        NeonUi.styleDialog(dialog);
+    }
+
+    private void confirmSetAllEnabled(boolean enabled) {
+        JSONArray rules = loadRules();
+        if (rules.length() == 0) {
+            Toast.makeText(this, "Nenhuma regra cadastrada.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(enabled ? "Ativar todas as regras?" : "Desativar todas as regras?")
+                .setMessage(enabled
+                        ? "Todas as " + rules.length() + " regra(s) voltarão a responder."
+                        : "Nenhuma regra responderá até você ativar de novo. "
+                        + "Nada é apagado.")
+                .setNegativeButton("CANCELAR", null)
+                .setPositiveButton(enabled ? "ATIVAR TODAS" : "DESATIVAR TODAS", (d, w) -> {
+                    for (int i = 0; i < rules.length(); i++) {
+                        JSONObject r = rules.optJSONObject(i);
+                        if (r == null) continue;
+                        try {
+                            r.put("enabled", enabled);
+                        } catch (Exception ignored) {
+                        }
+                    }
+                    saveRules(rules);
+                    renderRules();
+                    Toast.makeText(this,
+                            enabled ? "Todas as regras ativadas." : "Todas as regras pausadas.",
+                            Toast.LENGTH_SHORT).show();
+                })
+                .create();
+        dialog.show();
+        NeonUi.styleDialog(dialog);
+    }
+
+    private String exportJson() {
+        try {
+            JSONObject root = new JSONObject();
+            root.put("app", "MASTER RESPONDE");
+            root.put("tipo", "regras");
+            root.put("versao", 1);
+            root.put("exportado_em", new SimpleDateFormat("yyyy-MM-dd HH:mm",
+                    Locale.getDefault()).format(new Date()));
+            root.put("rules", loadRules());
+            return root.toString(2);
+        } catch (Exception e) {
+            return loadRules().toString();
+        }
+    }
+
+    private void showExportOptions() {
+        if (loadRules().length() == 0) {
+            Toast.makeText(this, "Nenhuma regra para exportar.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] options = {"Salvar arquivo de backup", "Compartilhar (WhatsApp, e-mail…)"};
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Exportar regras")
+                .setItems(options, (d, which) -> {
+                    if (which == 0) {
+                        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                        intent.addCategory(Intent.CATEGORY_OPENABLE);
+                        intent.setType("application/json");
+                        intent.putExtra(Intent.EXTRA_TITLE, "master-responde-regras.json");
+                        startActivityForResult(intent, REQUEST_EXPORT_RULES);
+                    } else {
+                        Intent send = new Intent(Intent.ACTION_SEND);
+                        send.setType("text/plain");
+                        send.putExtra(Intent.EXTRA_SUBJECT, "Regras do MASTER RESPONDE");
+                        send.putExtra(Intent.EXTRA_TEXT, exportJson());
+                        startActivity(Intent.createChooser(send, "Compartilhar regras"));
+                    }
+                })
+                .setNegativeButton("CANCELAR", null)
+                .create();
+        dialog.show();
+        NeonUi.styleDialog(dialog);
+    }
+
+    private void startImport() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        startActivityForResult(intent, REQUEST_IMPORT_RULES);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        if (requestCode == REQUEST_EXPORT_RULES) {
+            try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+                if (out == null) throw new IllegalStateException("sem saída");
+                out.write(exportJson().getBytes(StandardCharsets.UTF_8));
+                Toast.makeText(this, "Backup das regras salvo.", Toast.LENGTH_SHORT).show();
+            } catch (Exception e) {
+                Toast.makeText(this, "Não consegui salvar o backup.",
+                        Toast.LENGTH_LONG).show();
+            }
+        } else if (requestCode == REQUEST_IMPORT_RULES) {
+            importFromUri(uri);
+        }
+    }
+
+    private void importFromUri(Uri uri) {
+        StringBuilder sb = new StringBuilder();
+        try (InputStream in = getContentResolver().openInputStream(uri);
+             BufferedReader reader = new BufferedReader(
+                     new InputStreamReader(in, StandardCharsets.UTF_8))) {
+            char[] buffer = new char[4096];
+            int read;
+            while ((read = reader.read(buffer)) > 0) {
+                sb.append(buffer, 0, read);
+                if (sb.length() > 2_000_000) break;
+            }
+        } catch (Exception e) {
+            Toast.makeText(this, "Não consegui ler o arquivo.", Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        JSONArray imported = parseImportedRules(sb.toString());
+        if (imported == null || imported.length() == 0) {
+            Toast.makeText(this,
+                    "Arquivo inválido: nenhuma regra válida encontrada.",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        JSONArray current = loadRules();
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Importar " + imported.length() + " regra(s)?")
+                .setMessage("Você tem " + current.length() + " regra(s) hoje.\n\n"
+                        + "SUBSTITUIR apaga as atuais e fica só com as do arquivo. "
+                        + "ADICIONAR mantém as atuais e soma as importadas no fim da lista.")
+                .setNegativeButton("CANCELAR", null)
+                .setNeutralButton("ADICIONAR", (d, w) -> {
+                    JSONArray merged = loadRules();
+                    for (int i = 0; i < imported.length(); i++) {
+                        merged.put(imported.optJSONObject(i));
+                    }
+                    saveRules(merged);
+                    renderRules();
+                    Toast.makeText(this, imported.length() + " regra(s) adicionada(s).",
+                            Toast.LENGTH_SHORT).show();
+                })
+                .setPositiveButton("SUBSTITUIR", (d, w) -> {
+                    saveRules(imported);
+                    renderRules();
+                    Toast.makeText(this, "Regras substituídas pelo backup.",
+                            Toast.LENGTH_SHORT).show();
+                })
+                .create();
+        dialog.show();
+        NeonUi.styleDialog(dialog);
+    }
+
+    /** Aceita o formato exportado ({rules:[...]}) ou uma lista pura de regras. */
+    private JSONArray parseImportedRules(String text) {
+        try {
+            JSONArray raw;
+            String trimmed = text.trim();
+            if (trimmed.startsWith("{")) {
+                JSONObject root = new JSONObject(trimmed);
+                raw = root.optJSONArray("rules");
+                if (raw == null) raw = root.optJSONArray("regras");
+                if (raw == null) return null;
+            } else {
+                raw = new JSONArray(trimmed);
+            }
+            JSONArray valid = new JSONArray();
+            Set<String> ids = new HashSet<>();
+            for (int i = 0; i < raw.length(); i++) {
+                JSONObject r = raw.optJSONObject(i);
+                if (r == null) continue;
+                String trigger = r.optString("trigger", "").trim();
+                String reply = r.optString("reply", "").trim();
+                if (trigger.isEmpty() || reply.isEmpty()) continue;
+                JSONObject copy = new JSONObject(r.toString());
+                String id = copy.optString("id", "");
+                if (id.isEmpty() || ids.contains(id)) {
+                    id = UUID.randomUUID().toString();
+                    copy.put("id", id);
+                }
+                ids.add(id);
+                if (!copy.has("enabled")) copy.put("enabled", true);
+                valid.put(copy);
+            }
+            return valid;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private void showConflicts() {
+        JSONArray rules = loadRules();
+        List<String> problems = new ArrayList<>();
+        Map<String, Integer> synonymOwner = new HashMap<>();
+        Map<String, Integer> exactSeen = new HashMap<>();
+
+        for (int i = 0; i < rules.length(); i++) {
+            JSONObject rule = rules.optJSONObject(i);
+            if (rule == null) continue;
+            String trigger = rule.optString("trigger", "").trim();
+            boolean enabled = rule.optBoolean("enabled", true);
+
+            if (rule.optString("reply", "").trim().isEmpty()
+                    && rule.optString("category_id", "").isEmpty()) {
+                problems.add("• Regra " + (i + 1) + " (\"" + trigger
+                        + "\") está sem resposta.");
+            }
+            if ("*".equals(trigger) && i < rules.length() - 1) {
+                problems.add("• Regra " + (i + 1) + " usa * (qualquer mensagem) "
+                        + "mas não é a última: ela pode roubar mensagens das seguintes.");
+            }
+
+            String exactKey = normalize(trigger) + "|" + RuleEngine.modeOf(rule);
+            Integer previous = exactSeen.get(exactKey);
+            if (previous != null) {
+                problems.add("• Regras " + (previous + 1) + " e " + (i + 1)
+                        + " são duplicadas (mesmo gatilho \"" + trigger + "\").");
+            } else {
+                exactSeen.put(exactKey, i);
+            }
+
+            if (!enabled) continue;
+            for (String synonym : RuleMatcher.splitList(trigger)) {
+                String key = normalize(synonym);
+                if (key.isEmpty() || "*".equals(key)) continue;
+                Integer owner = synonymOwner.get(key);
+                if (owner != null && owner != i) {
+                    problems.add("• \"" + synonym + "\" aparece nas regras "
+                            + (owner + 1) + " e " + (i + 1)
+                            + ": só a primeira responde.");
+                } else {
+                    synonymOwner.put(key, i);
+                }
+            }
+        }
+
+        String message = problems.isEmpty()
+                ? "✅ Nenhuma duplicidade ou conflito encontrado em "
+                + rules.length() + " regra(s)."
+                : String.join("\n\n", problems);
+        TextView body = text(message, 14, Color.rgb(230, 245, 235), false);
+        body.setPadding(dp(20), dp(12), dp(20), dp(12));
+        ScrollView sv = new ScrollView(this);
+        sv.addView(body);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Duplicadas e conflitos")
+                .setView(sv)
+                .setPositiveButton("FECHAR", null)
+                .create();
+        dialog.show();
+        NeonUi.styleDialog(dialog);
     }
 
     // ------------------------------------------------------------------
@@ -841,13 +1224,13 @@ public class RulesActivity extends Activity {
     // ------------------------------------------------------------------
 
     private TextView label(String value) {
-        TextView t = text(value, 13, Color.rgb(20, 20, 20), true);
+        TextView t = text(value, 13, Color.WHITE, true);
         t.setPadding(0, dp(10), 0, 0);
         return t;
     }
 
     private TextView hint(String value) {
-        return text(value, 11, Color.rgb(100, 100, 100), false);
+        return text(value, 11, NeonUi.TEXT_DIM, false);
     }
 
     private LinearLayout dialogBox() {
@@ -858,18 +1241,13 @@ public class RulesActivity extends Activity {
     }
 
     private LinearLayout card() {
-        LinearLayout c = new LinearLayout(this);
-        c.setOrientation(LinearLayout.VERTICAL);
-        c.setPadding(dp(15), dp(15), dp(15), dp(15));
-        c.setBackgroundResource(getResources().getIdentifier(
-                "card", "drawable", getPackageName()));
-        return c;
+        return NeonUi.card(this);
     }
 
     private EditText field(String hint) {
         EditText e = new EditText(this);
         e.setHint(hint);
-        e.setTextColor(Color.BLACK);
+        e.setTextColor(Color.WHITE);
         e.setHintTextColor(Color.rgb(120, 120, 120));
         e.setTextSize(14);
 
