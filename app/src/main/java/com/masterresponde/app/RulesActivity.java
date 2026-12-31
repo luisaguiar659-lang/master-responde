@@ -79,6 +79,72 @@ public class RulesActivity extends Activity {
                     "{saudacao}! Recebemos sua mensagem, mas estamos fora do horário de atendimento. Responderemos assim que possível. 🙏",
                     "180", "18:00", "08:00"
             }
+            ,
+            {
+                    "Kit de apps (revendedor)",
+                    "kit de apps, apps, aplicativo, aplicativos, código do app, codigo do app, downloader, ntdown, baixar app, lojinha",
+                    "{saudacao}, {nome}! 📲 Kit de apps oficiais:\n\n"
+                            + "• MasterFlix IBO PRO\n  Downloader: 4604769\n  NTDown: 17876\n"
+                            + "• MasterFlix Ultimate\n  Downloader: 1506819\n  NTDown: 14533\n"
+                            + "• S.A Player\n  Downloader: 8083076\n  NTDown: 71895\n\n"
+                            + "Todos os apps e códigos atualizados na lojinha oficial:\n"
+                            + "https://lojinhamasterflix.lovable.app/\n\n"
+                            + "Quer o código de algum aplicativo específico? É só pedir pelo nome. 😉",
+                    "10", "", ""
+            },
+            {
+                    "App MasterFlix IBO PRO",
+                    "ibo pro, masterflix ibo, ibo",
+                    "📲 MasterFlix IBO PRO\n\n"
+                            + "Downloader: 4604769\n"
+                            + "NTDown: 17876\n"
+                            + "Baixar direto: https://fui.ai/masteribo\n\n"
+                            + "Lojinha oficial com todos os apps:\n"
+                            + "https://lojinhamasterflix.lovable.app/",
+                    "10", "", ""
+            },
+            {
+                    "App MasterFlix Ultimate",
+                    "ultimate, masterflix ultimate",
+                    "📲 MasterFlix Ultimate\n\n"
+                            + "Downloader: 1506819\n"
+                            + "NTDown: 14533\n"
+                            + "Baixar direto: http://aftv.news/1506819\n\n"
+                            + "Lojinha oficial com todos os apps:\n"
+                            + "https://lojinhamasterflix.lovable.app/",
+                    "10", "", ""
+            },
+            {
+                    "App S.A Player",
+                    "s.a player, sa player, s a player",
+                    "📲 S.A Player\n\n"
+                            + "Downloader: 8083076\n"
+                            + "NTDown: 71895\n"
+                            + "Baixar direto: http://aftv.news/8083076\n\n"
+                            + "Lojinha oficial com todos os apps:\n"
+                            + "https://lojinhamasterflix.lovable.app/",
+                    "10", "", ""
+            },
+            {
+                    "Apps para Smart TV",
+                    "smart tv, tv lg, lg, samsung, roku, vidaa, fire tv, android tv",
+                    "📺 Aplicativos parceiros para Smart TV:\n\n"
+                            + "• Lótus\n• Zuxo\n• Foco X Play\n• Lazer Play\n• Fun Play\n• NOMA APP\n\n"
+                            + "Instale pelo site oficial de cada app, a partir da lojinha:\n"
+                            + "https://lojinhamasterflix.lovable.app/\n\n"
+                            + "Me diga a marca da TV que eu te passo o caminho certo. 😉",
+                    "10", "", ""
+            },
+            {
+                    "Material do revendedor",
+                    "material, material de divulgação, divulgação, banner, texto de venda, kit do revendedor, kit revendedor",
+                    "{saudacao}, {nome}! 🎨 Material do revendedor:\n\n"
+                            + "• Apps e códigos oficiais:\n  https://lojinhamasterflix.lovable.app/\n"
+                            + "• Material de divulgação:\n  COLE-AQUI-O-LINK-DO-MATERIAL\n\n"
+                            + "Se precisar de algum material específico, me chama por aqui. 🚀",
+                    "30", "", ""
+            }
+
     };
 
     private SharedPreferences prefs;
