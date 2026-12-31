@@ -65,112 +65,12 @@ public class AppSettingsActivity extends Activity {
                 backgroundColor()
         );
 
-        LinearLayout header =
-                new LinearLayout(
-                        this
-                );
+        root.addView(NeonUi.heroHeader(this, "CONFIGURAÇÕES",
 
-        header.setOrientation(
-                LinearLayout.HORIZONTAL
-        );
+                "Preferências do MASTER RESPONDE"),
 
-        header.setGravity(
-                Gravity.CENTER_VERTICAL
-        );
-
-        header.setPadding(
-                dp(18),
-                dp(14),
-                dp(18),
-                dp(14)
-        );
-
-        TextView back =
-                text(
-                        "←",
-                        24,
-                        primaryTextColor(),
-                        true
-                );
-
-        back.setGravity(
-                Gravity.CENTER
-        );
-
-        back.setOnClickListener(
-                v -> finish()
-        );
-
-        header.addView(
-                back,
-                new LinearLayout.LayoutParams(
-                        dp(52),
-                        dp(52)
-                )
-        );
-
-        LinearLayout titles =
-                new LinearLayout(
-                        this
-                );
-
-        titles.setOrientation(
-                LinearLayout.VERTICAL
-        );
-
-        titles.addView(
-                text(
-                        "CONFIGURAÇÕES",
-                        22,
-                        primaryTextColor(),
-                        true
-                )
-        );
-
-        titles.addView(
-                text(
-                        "Preferências do MASTER RESPONDE",
-                        12,
-                        secondaryTextColor(),
-                        false
-                )
-        );
-
-        header.addView(
-                titles,
-                new LinearLayout.LayoutParams(
-                        0,
-                        LinearLayout.LayoutParams.WRAP_CONTENT,
-                        1f
-                )
-        );
-
-        root.addView(
-                header
-        );
-
-        View line =
-                new View(
-                        this
-                );
-
-        line.setBackgroundResource(
-                getResources().getIdentifier(
-                        "line",
-                        "drawable",
-                        getPackageName()
-                )
-        );
-
-        root.addView(
-                line,
-                new LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        dp(3)
-                )
-        );
-
-        ScrollView scroll =
+                new LinearLayout.LayoutParams(-1, dp(104)));
+ScrollView scroll =
                 new ScrollView(
                         this
                 );
@@ -690,7 +590,7 @@ public class AppSettingsActivity extends Activity {
                 247,
                 250
         )
-                : Color.rgb(3, 10, 24);
+                : Color.rgb(1, 12, 5);
     }
 
     private int surfaceColor() {

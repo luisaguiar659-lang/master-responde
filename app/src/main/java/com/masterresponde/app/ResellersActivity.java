@@ -63,77 +63,10 @@ public class ResellersActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundResource(R.drawable.app_background);
 
-        LinearLayout header = new LinearLayout(this);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(12), dp(8), dp(12), dp(8));
-        header.setBackgroundResource(R.drawable.header_bg);
+        root.addView(NeonUi.heroHeader(this, "REVENDAS", "Cadastro e confirmação da revenda"),
 
-        Button back = new Button(this);
-        back.setText("←");
-        back.setTextColor(Color.WHITE);
-        back.setTextSize(24);
-        back.setBackgroundColor(Color.TRANSPARENT);
-        back.setOnClickListener(v -> finish());
-
-        header.addView(
-                back,
-                new LinearLayout.LayoutParams(
-                        dp(58),
-                        dp(54)
-                )
-        );
-
-        LinearLayout title = new LinearLayout(this);
-        title.setOrientation(LinearLayout.VERTICAL);
-
-        title.addView(
-                text(
-                        "REVENDAS",
-                        21,
-                        Color.WHITE,
-                        true
-                )
-        );
-
-        title.addView(
-                text(
-                        "Cadastro e confirmação da revenda",
-                        12,
-                        Color.rgb(150, 160, 170),
-                        false
-                )
-        );
-
-        header.addView(
-                title,
-                new LinearLayout.LayoutParams(
-                        0,
-                        dp(58),
-                        1f
-                )
-        );
-
-        root.addView(header);
-
-        View line = new View(this);
-        line.setBackgroundResource(
-                getResources().getIdentifier(
-                        "line",
-                        "drawable",
-                        getPackageName()
-                )
-        );
-
-        root.addView(
-                line,
-                new LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        dp(3)
-                )
-        );
-
-        ScrollView scroll = new ScrollView(this);
+                new LinearLayout.LayoutParams(-1, dp(104)));
+ScrollView scroll = new ScrollView(this);
 
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -150,7 +83,7 @@ public class ResellersActivity extends Activity {
                 text(
                         "LINK DE CADASTRO",
                         11,
-                        Color.rgb(255, 150, 0),
+                        Color.rgb(255, 196, 64),
                         true
                 )
         );
@@ -158,7 +91,7 @@ public class ResellersActivity extends Activity {
         linkField = new EditText(this);
         linkField.setTextColor(Color.WHITE);
         linkField.setHintTextColor(
-                Color.rgb(130, 140, 150)
+                Color.rgb(130, 150, 138)
         );
         linkField.setTextSize(13);
         linkField.setSingleLine(false);
@@ -194,7 +127,7 @@ public class ResellersActivity extends Activity {
                 text(
                         "GRUPO DE SUPORTE",
                         11,
-                        Color.rgb(255, 150, 0),
+                        Color.rgb(255, 196, 64),
                         true
                 )
         );
@@ -202,7 +135,7 @@ public class ResellersActivity extends Activity {
         supportGroupField = new EditText(this);
         supportGroupField.setTextColor(Color.WHITE);
         supportGroupField.setHintTextColor(
-                Color.rgb(130, 140, 150)
+                Color.rgb(130, 150, 138)
         );
         supportGroupField.setTextSize(13);
         supportGroupField.setSingleLine(false);
@@ -236,7 +169,7 @@ public class ResellersActivity extends Activity {
                 text(
                         "Esse link é enviado automaticamente depois que o e-mail for confirmado como revenda no painel Sigma ativo. O texto da mensagem pode ser alterado em MENSAGENS E TEMPOS.",
                         12,
-                        Color.rgb(150, 160, 170),
+                        Color.rgb(150, 170, 158),
                         false
                 )
         );
@@ -248,10 +181,10 @@ public class ResellersActivity extends Activity {
         gap(content, 12);
 
         LinearLayout stvCard = card();
-        stvCard.addView(text("REVENDA STV+ — LINK DE CADASTRO", 11, Color.rgb(255, 150, 0), true));
+        stvCard.addView(text("REVENDA STV+ — LINK DE CADASTRO", 11, Color.rgb(255, 196, 64), true));
         stvLinkField = new EditText(this);
         stvLinkField.setTextColor(Color.WHITE);
-        stvLinkField.setHintTextColor(Color.rgb(130, 140, 150));
+        stvLinkField.setHintTextColor(Color.rgb(130, 150, 138));
         stvLinkField.setTextSize(13);
         stvLinkField.setSingleLine(false);
         stvLinkField.setMinLines(2);
@@ -262,10 +195,10 @@ public class ResellersActivity extends Activity {
         saveStvLink.setOnClickListener(v -> saveStvLink());
         stvCard.addView(saveStvLink);
 
-        stvCard.addView(text("GRUPO DE SUPORTE STV+", 11, Color.rgb(255, 150, 0), true));
+        stvCard.addView(text("GRUPO DE SUPORTE STV+", 11, Color.rgb(255, 196, 64), true));
         stvSupportGroupField = new EditText(this);
         stvSupportGroupField.setTextColor(Color.WHITE);
-        stvSupportGroupField.setHintTextColor(Color.rgb(130, 140, 150));
+        stvSupportGroupField.setHintTextColor(Color.rgb(130, 150, 138));
         stvSupportGroupField.setTextSize(13);
         stvSupportGroupField.setSingleLine(false);
         stvSupportGroupField.setMinLines(2);
@@ -279,7 +212,7 @@ public class ResellersActivity extends Activity {
         stvCard.addView(text(
                 "Links e grupo de suporte exclusivos do STV+. Eles não alteram os dados da revenda MasterFlix.",
                 12,
-                Color.rgb(150, 160, 170),
+                Color.rgb(150, 170, 158),
                 false
         ));
         content.addView(stvCard);
@@ -290,13 +223,13 @@ public class ResellersActivity extends Activity {
         repeatControl.addView(text(
                 "CONTROLE DE CADASTROS REPETIDOS",
                 11,
-                Color.rgb(255, 150, 0),
+                Color.rgb(255, 196, 64),
                 true
         ));
         repeatControl.addView(text(
                 "Escolha separadamente se o mesmo WhatsApp poderá iniciar outro cadastro depois que já tiver uma revenda confirmada.",
                 12,
-                Color.rgb(150, 160, 170),
+                Color.rgb(150, 170, 158),
                 false
         ));
 
@@ -349,7 +282,7 @@ public class ResellersActivity extends Activity {
         repeatControl.addView(text(
                 "ATIVADO: impede outro cadastro pelo mesmo WhatsApp. DESATIVADO: permite iniciar novamente o fluxo e verificar outro e-mail. A configuração de cada módulo é independente.",
                 12,
-                Color.rgb(150, 160, 170),
+                Color.rgb(150, 170, 158),
                 false
         ));
         content.addView(repeatControl);
@@ -362,7 +295,7 @@ public class ResellersActivity extends Activity {
                 text(
                         "ATIVAÇÃO PELO SUPORTE",
                         11,
-                        Color.rgb(255, 150, 0),
+                        Color.rgb(255, 196, 64),
                         true
                 )
         );
@@ -380,7 +313,7 @@ public class ResellersActivity extends Activity {
                 text(
                         "O MASTER RESPONDE apenas confirma se o e-mail está cadastrado como revenda. Depois envia o grupo de suporte para o cliente solicitar a ativação do painel.",
                         12,
-                        Color.rgb(150, 160, 170),
+                        Color.rgb(150, 170, 158),
                         false
                 )
         );
@@ -395,7 +328,7 @@ public class ResellersActivity extends Activity {
                 text(
                         "FLUXO AUTOMÁTICO",
                         11,
-                        Color.rgb(255, 150, 0),
+                        Color.rgb(255, 196, 64),
                         true
                 )
         );
@@ -424,7 +357,7 @@ public class ResellersActivity extends Activity {
                 text(
                         "ÚLTIMO STATUS",
                         11,
-                        Color.rgb(255, 150, 0),
+                        Color.rgb(255, 196, 64),
                         true
                 )
         );
@@ -432,7 +365,7 @@ public class ResellersActivity extends Activity {
         status = text(
                 "Nenhuma operação de revenda realizada.",
                 13,
-                Color.rgb(0, 184, 255),
+                Color.rgb(0, 242, 92),
                 true
         );
 
@@ -561,17 +494,7 @@ public class ResellersActivity extends Activity {
     }
 
     private LinearLayout card() {
-        LinearLayout c = new LinearLayout(this);
-        c.setOrientation(LinearLayout.VERTICAL);
-        c.setPadding(dp(15), dp(15), dp(15), dp(15));
-        c.setBackgroundResource(
-                getResources().getIdentifier(
-                        "card",
-                        "drawable",
-                        getPackageName()
-                )
-        );
-        return c;
+        return NeonUi.card(this);
     }
 
     private Button actionButton(

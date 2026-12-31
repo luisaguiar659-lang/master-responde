@@ -21,9 +21,9 @@ import java.util.Locale;
 
 public class TriggerSimulatorActivity extends Activity {
     private final int bg = Color.rgb(5, 17, 11);
-    private final int panel = Color.rgb(8, 30, 60);
+    private final int panel = Color.rgb(3, 57, 15);
     private final int white = Color.WHITE;
-    private final int muted = Color.rgb(160, 174, 190);
+    private final int muted = Color.rgb(160, 184, 168);
     private final int accent = Color.rgb(0, 214, 143);
     private EditText message;
     private CheckBox masterExact, stvExact;
@@ -57,12 +57,12 @@ public class TriggerSimulatorActivity extends Activity {
         masterExact = new CheckBox(this);
         masterExact.setText("MasterFlix: correspondência exata");
         masterExact.setTextColor(white);
-        masterExact.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.rgb(0, 200, 255)));
+        masterExact.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.rgb(0, 242, 100)));
         masterExact.setChecked(master.getBoolean(MessageSettings.KEY_TEST_MATCH_EXACT, true));
         stvExact = new CheckBox(this);
         stvExact.setText("STV+: correspondência exata");
         stvExact.setTextColor(white);
-        stvExact.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.rgb(0, 200, 255)));
+        stvExact.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.rgb(0, 242, 100)));
         stvExact.setChecked(stv.getBoolean(StvTriggerSettingsActivity.KEY_MATCH_EXACT, true));
         root.addView(masterExact);
         root.addView(stvExact);
@@ -188,7 +188,7 @@ public class TriggerSimulatorActivity extends Activity {
     private GradientDrawable round(int color) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
-        d.setCornerRadius(dp(12)); d.setStroke(dp(1), Color.rgb(20, 100, 156));
+        d.setCornerRadius(dp(12)); d.setStroke(dp(1), Color.rgb(7, 148, 50));
         return d;
     }
     private int dp(int v) { return (int)(v * getResources().getDisplayMetrics().density + .5f); }

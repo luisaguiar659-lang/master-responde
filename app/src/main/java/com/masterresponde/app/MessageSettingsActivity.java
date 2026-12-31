@@ -65,88 +65,13 @@ public class MessageSettingsActivity extends Activity {
         );
 
         root.setBackgroundColor(
-                Color.rgb(3, 10, 24)
+                Color.rgb(1, 12, 5)
         );
 
-        LinearLayout header =
-                new LinearLayout(this);
+        root.addView(NeonUi.heroHeader(this, "MENSAGENS E TEMPOS", "Textos, gatilhos e segundos"),
 
-        header.setOrientation(
-                LinearLayout.HORIZONTAL
-        );
+                new LinearLayout.LayoutParams(-1, dp(104)));
 
-        header.setGravity(
-                Gravity.CENTER_VERTICAL
-        );
-
-        header.setPadding(
-                dp(12),
-                dp(8),
-                dp(12),
-                dp(8)
-        );
-
-        Button back =
-                new Button(this);
-
-        back.setText("←");
-        back.setTextColor(Color.WHITE);
-        back.setTextSize(24);
-        back.setBackgroundColor(
-                Color.TRANSPARENT
-        );
-
-        back.setOnClickListener(
-                v -> finish()
-        );
-
-        header.addView(
-                back,
-                new LinearLayout.LayoutParams(
-                        dp(58),
-                        dp(54)
-                )
-        );
-
-        LinearLayout titles =
-                new LinearLayout(this);
-
-        titles.setOrientation(
-                LinearLayout.VERTICAL
-        );
-
-        titles.addView(
-                text(
-                        "MENSAGENS E TEMPOS",
-                        20,
-                        Color.WHITE,
-                        true
-                )
-        );
-
-        titles.addView(
-                text(
-                        "Textos, gatilhos e segundos",
-                        12,
-                        Color.rgb(
-                                150,
-                                160,
-                                170
-                        ),
-                        false
-                )
-        );
-
-        header.addView(
-                titles,
-                new LinearLayout.LayoutParams(
-                        0,
-                        dp(58),
-                        1f
-                )
-        );
-
-        root.addView(header);
 
         View line =
                 new View(this);
@@ -602,7 +527,7 @@ public class MessageSettingsActivity extends Activity {
     ) {
         LinearLayout c = card();
         c.addView(text(title, 14, Color.WHITE, true));
-        c.addView(text(description, 11, Color.rgb(145, 155, 165), false));
+        c.addView(text(description, 11, Color.rgb(145, 165, 153), false));
         CheckBox box = new CheckBox(this);
         box.setText("Exigir mensagem exatamente igual ao gatilho");
         box.setTextColor(Color.rgb(205, 215, 220));
@@ -630,7 +555,7 @@ public class MessageSettingsActivity extends Activity {
         TextView desc = text(
                 "Um por linha. Estes comandos ativam somente o módulo STV+ e podem ser alterados independentemente dos gatilhos do MasterFlix.",
                 11,
-                Color.rgb(145, 155, 165),
+                Color.rgb(145, 165, 153),
                 false
         );
         desc.setPadding(0, dp(3), 0, dp(6));
@@ -638,7 +563,7 @@ public class MessageSettingsActivity extends Activity {
 
         EditText field = new EditText(this);
         field.setTextColor(Color.WHITE);
-        field.setHintTextColor(Color.rgb(120, 130, 140));
+        field.setHintTextColor(Color.rgb(120, 140, 128));
         field.setTextSize(13);
         field.setSingleLine(false);
         field.setMinLines(4);
@@ -668,12 +593,12 @@ public class MessageSettingsActivity extends Activity {
     ) {
         LinearLayout c = card();
         c.addView(text(title, 15, Color.WHITE, true));
-        TextView desc = text("Um por linha.", 11, Color.rgb(145, 155, 165), false);
+        TextView desc = text("Um por linha.", 11, Color.rgb(145, 165, 153), false);
         desc.setPadding(0, dp(3), 0, dp(6));
         c.addView(desc);
         EditText field = new EditText(this);
         field.setTextColor(Color.WHITE);
-        field.setHintTextColor(Color.rgb(120, 130, 140));
+        field.setHintTextColor(Color.rgb(120, 140, 128));
         field.setTextSize(13);
         field.setSingleLine(false);
         field.setMinLines(3);
@@ -697,7 +622,7 @@ public class MessageSettingsActivity extends Activity {
         LinearLayout c = card();
         c.addView(text(title, 15, Color.WHITE, true));
         if (description != null && !description.trim().isEmpty()) {
-            TextView desc = text(description, 11, Color.rgb(145, 155, 165), false);
+            TextView desc = text(description, 11, Color.rgb(145, 165, 153), false);
             desc.setPadding(0, dp(3), 0, dp(6));
             c.addView(desc);
         }
@@ -714,7 +639,7 @@ public class MessageSettingsActivity extends Activity {
         }
         EditText field = new EditText(this);
         field.setTextColor(Color.WHITE);
-        field.setHintTextColor(Color.rgb(120, 130, 140));
+        field.setHintTextColor(Color.rgb(120, 140, 128));
         field.setTextSize(13);
         field.setSingleLine(false);
         field.setMinLines(3);
@@ -1199,30 +1124,7 @@ public class MessageSettingsActivity extends Activity {
     }
 
     private LinearLayout card() {
-        LinearLayout c =
-                new LinearLayout(this);
-
-        c.setOrientation(
-                LinearLayout.VERTICAL
-        );
-
-        c.setPadding(
-                dp(15),
-                dp(13),
-                dp(15),
-                dp(13)
-        );
-
-        c.setBackgroundResource(
-                getResources()
-                        .getIdentifier(
-                                "card",
-                                "drawable",
-                                getPackageName()
-                        )
-        );
-
-        return c;
+        return NeonUi.card(this);
     }
 
     private Button actionButton(

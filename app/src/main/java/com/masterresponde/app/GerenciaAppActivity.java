@@ -23,6 +23,8 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -72,7 +74,7 @@ public class GerenciaAppActivity extends Activity {
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(10), dp(8), dp(10), dp(8));
+        header.setPadding(dp(10), dp(14), dp(10), dp(14));
         header.setBackgroundResource(R.drawable.header_bg);
 
         Button back = headerButton("←");
@@ -80,11 +82,23 @@ public class GerenciaAppActivity extends Activity {
         back.setOnClickListener(v -> finish());
         header.addView(back, new LinearLayout.LayoutParams(dp(52), dp(52)));
 
+        FrameLayout robotRing = new FrameLayout(this);
+        robotRing.setBackground(NeonUi.circle(this, Color.rgb(8, 26, 14), NeonUi.GOLD));
+        ImageView robot = new ImageView(this);
+        robot.setImageResource(R.drawable.mascot_head);
+        robot.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        robotRing.addView(robot, new FrameLayout.LayoutParams(dp(50), dp(50), Gravity.CENTER));
+        LinearLayout.LayoutParams ringLp = new LinearLayout.LayoutParams(dp(60), dp(60));
+        ringLp.leftMargin = dp(4);
+        ringLp.rightMargin = dp(10);
+        header.addView(robotRing, ringLp);
+
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
+        titles.addView(NeonUi.brandTitle(this, 12));
         titles.addView(text("GERENCIAAPP", 20, Color.WHITE, true));
         titles.addView(text("Painel IBO New • ativação e M3U",
-                12, Color.rgb(150, 160, 170), false));
+                12, Color.rgb(150, 170, 158), false));
         header.addView(titles, new LinearLayout.LayoutParams(0, -2, 1f));
 
         Button savedLogin = headerButton("LOGIN\nSALVO");
@@ -103,9 +117,12 @@ public class GerenciaAppActivity extends Activity {
 
         root.addView(header);
 
-        status = text("", 12, Color.rgb(150, 205, 225), false);
-        status.setPadding(dp(14), dp(6), dp(14), dp(6));
-        root.addView(status);
+        status = text("", 12, NeonUi.TEXT_SOFT, false);
+        status.setPadding(dp(16), dp(10), dp(16), dp(10));
+        status.setBackground(NeonUi.glass(this, 18));
+        LinearLayout.LayoutParams statusLp = new LinearLayout.LayoutParams(-1, -2);
+        statusLp.setMargins(dp(12), dp(10), dp(12), dp(4));
+        root.addView(status, statusLp);
 
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setMax(100);
@@ -114,7 +131,13 @@ public class GerenciaAppActivity extends Activity {
 
         webView = new WebView(this);
         configureWebView();
-        root.addView(webView, new LinearLayout.LayoutParams(-1, 0, 1f));
+        FrameLayout webFrame = new FrameLayout(this);
+        webFrame.setBackground(NeonUi.glass(this, 20));
+        webFrame.setPadding(dp(3), dp(3), dp(3), dp(3));
+        webFrame.addView(webView, new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout.LayoutParams webLp = new LinearLayout.LayoutParams(-1, 0, 1f);
+        webLp.setMargins(dp(10), dp(8), dp(10), dp(12));
+        root.addView(webFrame, webLp);
 
         setContentView(root);
         NeonUi.watch(root);
@@ -293,7 +316,7 @@ public class GerenciaAppActivity extends Activity {
 
         TextView note = text("O acesso fica criptografado neste aparelho "
                         + "e só é usado para preencher o login do GerenciaApp.",
-                13, Color.rgb(90, 100, 115), false);
+                13, Color.rgb(90, 110, 98), false);
         box.addView(note);
 
         EditText userField = new EditText(this);

@@ -263,74 +263,10 @@ public class MasterflixActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundResource(R.drawable.app_background);
 
-        LinearLayout header = new LinearLayout(this);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(12), dp(8), dp(12), dp(8));
-        header.setBackgroundResource(R.drawable.header_bg);
+        root.addView(NeonUi.heroHeader(this, SigmaPanelConfig.getPanelName(this), "Login e sessão do painel Sigma"),
 
-        Button back = new Button(this);
-        back.setText("←");
-        back.setTextColor(Color.WHITE);
-        back.setTextSize(24);
-        back.setBackgroundColor(Color.TRANSPARENT);
-        back.setOnClickListener(v -> finish());
-        header.addView(
-                back,
-                new LinearLayout.LayoutParams(
-                        dp(58),
-                        dp(54)
-                )
-        );
-
-        LinearLayout titleBox = new LinearLayout(this);
-        titleBox.setOrientation(LinearLayout.VERTICAL);
-        titleBox.addView(
-                text(
-                        SigmaPanelConfig.getPanelName(this),
-                        21,
-                        Color.WHITE,
-                        true
-                )
-        );
-        titleBox.addView(
-                text(
-                        "Login e sessão do painel Sigma",
-                        12,
-                        Color.rgb(150, 160, 170),
-                        false
-                )
-        );
-
-        header.addView(
-                titleBox,
-                new LinearLayout.LayoutParams(
-                        0,
-                        dp(58),
-                        1f
-                )
-        );
-
-        root.addView(header);
-
-        View line = new View(this);
-        line.setBackgroundResource(
-                getResources().getIdentifier(
-                        "line",
-                        "drawable",
-                        getPackageName()
-                )
-        );
-
-        root.addView(
-                line,
-                new LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        dp(3)
-                )
-        );
-
-        ScrollView scroll = new ScrollView(this);
+                new LinearLayout.LayoutParams(-1, dp(104)));
+ScrollView scroll = new ScrollView(this);
 
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -355,7 +291,7 @@ public class MasterflixActivity extends Activity {
         sessionStatus = text(
                 "● Login necessário",
                 16,
-                Color.rgb(255, 145, 0),
+                Color.rgb(255, 196, 64),
                 true
         );
 
@@ -442,7 +378,7 @@ public class MasterflixActivity extends Activity {
                 "“Verificado”, não resolve CAPTCHA e não tenta contornar proteções do painel. " +
                 "Quando essa verificação aparecer, conclua manualmente e toque em Continuar.",
                 12,
-                Color.rgb(150, 160, 170),
+                Color.rgb(150, 170, 158),
                 false
         );
 
@@ -489,7 +425,7 @@ public class MasterflixActivity extends Activity {
         generationStatus = text(
                 "Teste: aguardando comando",
                 12,
-                Color.rgb(0, 184, 255),
+                Color.rgb(0, 242, 92),
                 true
         );
 
@@ -505,7 +441,7 @@ public class MasterflixActivity extends Activity {
         TextView networkTitle = text(
                 "DIAGNÓSTICO DE CONEXÃO",
                 11,
-                Color.rgb(0, 184, 255),
+                Color.rgb(0, 242, 92),
                 true
         );
         networkTitle.setPadding(0, dp(10), 0, dp(4));
@@ -514,12 +450,12 @@ public class MasterflixActivity extends Activity {
         networkStatus = text(
                 "Aguardando teste. Toque em TESTAR CONEXÃO para verificar DNS e HTTPS.",
                 11,
-                Color.rgb(220, 230, 240),
+                Color.rgb(220, 240, 228),
                 false
         );
         networkStatus.setPadding(dp(10), dp(10), dp(10), dp(10));
         networkStatus.setMinLines(3);
-        networkStatus.setBackgroundColor(Color.rgb(7, 22, 42));
+        networkStatus.setBackgroundColor(Color.rgb(3, 22, 11));
         browserCard.addView(networkStatus);
 
         Button networkTestButton = actionButton(
@@ -528,7 +464,7 @@ public class MasterflixActivity extends Activity {
         );
         networkTestButton.setOnClickListener(v -> {
             String target = SigmaPanelConfig.getBaseUrl(this);
-            showNetworkStatus("TESTANDO DNS E HTTPS de " + target + "...", Color.rgb(0, 184, 255));
+            showNetworkStatus("TESTANDO DNS E HTTPS de " + target + "...", Color.rgb(0, 242, 92));
             runNativeNetworkProbe(target);
         });
         browserCard.addView(networkTestButton);
@@ -606,6 +542,7 @@ public class MasterflixActivity extends Activity {
         );
 
         setContentView(root);
+        NeonUi.watch(root);
 
         // Tenta restaurar a sessão existente; se expirou, o painel redireciona ao login.
         openDashboard();
@@ -647,7 +584,7 @@ public class MasterflixActivity extends Activity {
                             + "\\nOrigem: " + message.sourceId()
                             + ":" + message.lineNumber();
                     Log.e("MasterFlixWebView", detail);
-                    showNetworkStatus(detail, Color.rgb(255, 170, 70));
+                    showNetworkStatus(detail, Color.rgb(255, 196, 64));
                 }
                 return true;
             }
@@ -659,7 +596,7 @@ public class MasterflixActivity extends Activity {
                     @Override
                     public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                         super.onPageStarted(view, url, favicon);
-                        showNetworkStatus("Carregando: " + url, Color.rgb(0, 184, 255));
+                        showNetworkStatus("Carregando: " + url, Color.rgb(0, 242, 92));
                     }
 
                     @Override
@@ -877,7 +814,7 @@ public class MasterflixActivity extends Activity {
 
     private void openLogin() {
         String url = SigmaPanelConfig.loginUrl(this);
-        showNetworkStatus("URL solicitada: " + url + "\\nTestando conexão nativa...", Color.rgb(0, 184, 255));
+        showNetworkStatus("URL solicitada: " + url + "\\nTestando conexão nativa...", Color.rgb(0, 242, 92));
         Log.i("MasterFlixWebView", "Abrindo login: " + url);
         runNativeNetworkProbe(url);
         webView.loadUrl(url);
@@ -885,7 +822,7 @@ public class MasterflixActivity extends Activity {
 
     private void openDashboard() {
         String url = SigmaPanelConfig.dashboardUrl(this);
-        showNetworkStatus("URL solicitada: " + url + "\\nTestando conexão nativa...", Color.rgb(0, 184, 255));
+        showNetworkStatus("URL solicitada: " + url + "\\nTestando conexão nativa...", Color.rgb(0, 242, 92));
         Log.i("MasterFlixWebView", "Abrindo painel: " + url);
         runNativeNetworkProbe(url);
         webView.loadUrl(url);
@@ -922,7 +859,7 @@ public class MasterflixActivity extends Activity {
                 showNetworkStatus("TESTE NATIVO FALHOU"
                         + "\\n" + detail
                         + "\\nURL: " + targetUrl,
-                        Color.rgb(255, 100, 100));
+                        Color.rgb(255, 196, 64));
                 Log.e("MasterFlixWebView", "Probe nativo falhou para " + targetUrl, e);
             } finally {
                 if (connection != null) connection.disconnect();
@@ -942,7 +879,7 @@ public class MasterflixActivity extends Activity {
     private void reportNetworkFailure(String type, String detail, String url) {
         String message = type + ": " + detail + "\\nURL: " + url;
         Log.e("MasterFlixWebView", message);
-        showNetworkStatus(message, Color.rgb(255, 100, 100));
+        showNetworkStatus(message, Color.rgb(255, 196, 64));
     }
 
     private void startVisibleResellerAutomation() {
@@ -2627,29 +2564,7 @@ public class MasterflixActivity extends Activity {
     }
 
     private LinearLayout card() {
-        LinearLayout c =
-                new LinearLayout(this);
-
-        c.setOrientation(
-                LinearLayout.VERTICAL
-        );
-
-        c.setPadding(
-                dp(15),
-                dp(15),
-                dp(15),
-                dp(15)
-        );
-
-        c.setBackgroundResource(
-                getResources().getIdentifier(
-                        "card",
-                        "drawable",
-                        getPackageName()
-                )
-        );
-
-        return c;
+        return NeonUi.card(this);
     }
 
     private EditText field(

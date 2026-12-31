@@ -105,8 +105,8 @@ public class NeonToggleView extends View {
         float trackH = h - pad * 2f;
         float radius = trackH / 2f;
 
-        int offA = Color.rgb(52, 64, 82);
-        int offB = Color.rgb(34, 44, 60);
+        int offA = Color.rgb(26, 64, 32);
+        int offB = Color.rgb(17, 44, 22);
         int onA = Color.rgb(40, 235, 110);
         int onB = Color.rgb(10, 170, 80);
 
@@ -122,7 +122,7 @@ public class NeonToggleView extends View {
                 mix(offA, onA, progress), mix(offB, onB, progress), Shader.TileMode.CLAMP));
         c.drawRoundRect(rect, radius, radius, track);
 
-        border.setColor(mix(Color.rgb(90, 104, 124), Color.rgb(150, 255, 190), progress));
+        border.setColor(mix(Color.rgb(90, 114, 98), Color.rgb(150, 255, 190), progress));
         c.drawRoundRect(rect, radius, radius, border);
 
         float thumbR = radius - 3f * density;
@@ -133,7 +133,7 @@ public class NeonToggleView extends View {
 
         c.drawCircle(cx, cy + 1.5f * density, thumbR, thumbShadow);
         thumb.setShader(new LinearGradient(0, cy - thumbR, 0, cy + thumbR,
-                Color.WHITE, Color.rgb(205, 215, 225), Shader.TileMode.CLAMP));
+                Color.WHITE, Color.rgb(205, 225, 213), Shader.TileMode.CLAMP));
         c.drawCircle(cx, cy, thumbR, thumb);
     }
 }

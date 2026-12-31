@@ -45,40 +45,10 @@ public class CategoriesActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundResource(R.drawable.app_background);
 
-        LinearLayout header = new LinearLayout(this);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(14), dp(10), dp(14), dp(10));
-        header.setBackgroundResource(R.drawable.header_bg);
+        root.addView(NeonUi.heroHeader(this, "CATEGORIAS", "Conteúdo exclusivo do menu @infor nos grupos"),
 
-        Button back = new Button(this);
-        back.setText("←");
-        back.setTextColor(Color.WHITE);
-        back.setTextSize(24);
-        back.setBackgroundColor(Color.TRANSPARENT);
-        back.setOnClickListener(v -> finish());
-        header.addView(back, new LinearLayout.LayoutParams(dp(58), dp(54)));
-
-        LinearLayout titles = new LinearLayout(this);
-        titles.setOrientation(LinearLayout.VERTICAL);
-        titles.addView(text("CATEGORIAS", 21, Color.WHITE, true));
-        titles.addView(text(
-                "Conteúdo exclusivo do menu @infor nos grupos",
-                12,
-                Color.rgb(150, 160, 170),
-                false
-        ));
-        header.addView(titles, new LinearLayout.LayoutParams(0, dp(58), 1f));
-
-        root.addView(header);
-
-        View line = new View(this);
-        line.setBackgroundResource(getResources().getIdentifier(
-                "line", "drawable", getPackageName()));
-        root.addView(line, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(3)));
-
-        ScrollView scroll = new ScrollView(this);
+                new LinearLayout.LayoutParams(-1, dp(104)));
+ScrollView scroll = new ScrollView(this);
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(16), dp(16), dp(16), dp(40));
@@ -105,7 +75,7 @@ public class CategoriesActivity extends Activity {
                 "Você pode guardar textos e links para cada opção. " +
                 "Exemplo: Banners → Telegram; Tutoriais/Material → Google Drive.",
                 12,
-                Color.rgb(145, 155, 165),
+                Color.rgb(145, 165, 153),
                 false
         ));
 
@@ -118,13 +88,13 @@ public class CategoriesActivity extends Activity {
             empty.addView(text(
                     "Nenhuma categoria cadastrada.",
                     15,
-                    Color.rgb(170, 180, 190),
+                    Color.rgb(170, 190, 178),
                     false
             ));
             empty.addView(text(
                     "Crie uma categoria e depois adicione textos, links ou fotos.",
                     13,
-                    Color.rgb(130, 145, 155),
+                    Color.rgb(130, 155, 138),
                     false
             ));
             content.addView(empty);
@@ -152,7 +122,7 @@ public class CategoriesActivity extends Activity {
             c.addView(text(
                     responses.length() + (responses.length() == 1 ? " item" : " itens"),
                     11,
-                    Color.rgb(255, 150, 0),
+                    Color.rgb(255, 196, 64),
                     true
             ));
 
@@ -160,7 +130,7 @@ public class CategoriesActivity extends Activity {
                 TextView none = text(
                         "Ainda sem itens.",
                         12,
-                        Color.rgb(135, 145, 155),
+                        Color.rgb(135, 155, 143),
                         false
                 );
                 none.setPadding(0, dp(10), 0, dp(4));
@@ -219,7 +189,7 @@ public class CategoriesActivity extends Activity {
                     TextView mediaNotice = text(
                             "Foto mantida apenas como arquivo local da categoria. Para atendimento automático, prefira LINKS.",
                             11,
-                            Color.rgb(255, 150, 0),
+                            Color.rgb(255, 196, 64),
                             false
                     );
 
@@ -240,7 +210,7 @@ public class CategoriesActivity extends Activity {
                             (r + 1) + ". 🔗 " +
                                     (linkName.isEmpty() ? "LINK" : linkName),
                             13,
-                            Color.rgb(0, 184, 255),
+                            Color.rgb(0, 242, 92),
                             true
                     ));
 
@@ -1029,18 +999,13 @@ public class CategoriesActivity extends Activity {
     }
 
     private LinearLayout card() {
-        LinearLayout c = new LinearLayout(this);
-        c.setOrientation(LinearLayout.VERTICAL);
-        c.setPadding(dp(15), dp(15), dp(15), dp(15));
-        c.setBackgroundResource(getResources().getIdentifier(
-                "card", "drawable", getPackageName()));
-        return c;
+        return NeonUi.card(this);
     }
 
     private EditText field(String hint) {
         EditText e = new EditText(this);
         e.setHint(hint);
-        e.setTextColor(Color.BLACK);
+        e.setTextColor(Color.WHITE);
         e.setHintTextColor(Color.rgb(120, 120, 120));
         e.setTextSize(14);
 

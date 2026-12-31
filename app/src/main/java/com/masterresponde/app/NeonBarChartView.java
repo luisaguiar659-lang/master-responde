@@ -31,9 +31,9 @@ public class NeonBarChartView extends View {
         super(context);
         float d = getResources().getDisplayMetrics().density;
         float sd = getResources().getDisplayMetrics().scaledDensity;
-        grid.setColor(Color.argb(60, 120, 170, 210));
+        grid.setColor(Color.argb(60, 42, 200, 85));
         grid.setStrokeWidth(Math.max(1f, d * 0.8f));
-        label.setColor(Color.rgb(200, 215, 230));
+        label.setColor(Color.rgb(200, 225, 208));
         label.setTextSize(8.5f * sd);
         valuePaint.setColor(Color.WHITE);
         valuePaint.setTextSize(8f * sd);
@@ -100,7 +100,7 @@ public class NeonBarChartView extends View {
         float chartH = chartBottom - chartTop;
         float width = getWidth() - left;
 
-        label.setColor(Color.rgb(200, 215, 230));
+        label.setColor(Color.rgb(200, 225, 208));
         for (int i = 0; i <= 4; i++) {
             float y = chartBottom - chartH * i / 4f;
             c.drawLine(left, y, getWidth(), y, grid);
@@ -119,8 +119,8 @@ public class NeonBarChartView extends View {
             r.set(cx - barW / 2f, chartBottom - h, cx + barW / 2f, chartBottom);
 
             boolean today = i == 6;
-            int c1 = today ? Color.rgb(90, 245, 255) : Color.rgb(20, 220, 250);
-            int c2 = today ? Color.rgb(0, 150, 240) : Color.rgb(0, 110, 205);
+            int c1 = today ? Color.rgb(90, 245, 255) : Color.rgb(7, 238, 110);
+            int c2 = today ? Color.rgb(0, 228, 75) : Color.rgb(0, 195, 55);
             bar.setShader(new LinearGradient(0, r.top, 0, r.bottom, c1, c2, Shader.TileMode.CLAMP));
             c.drawRoundRect(r, 3f * d, 3f * d, bar);
 
@@ -137,7 +137,7 @@ public class NeonBarChartView extends View {
             }
 
             float lw = label.measureText(labels[i]);
-            label.setColor(today ? Color.WHITE : Color.rgb(200, 215, 230));
+            label.setColor(today ? Color.WHITE : Color.rgb(200, 225, 208));
             c.drawText(labels[i], cx - lw / 2f, getHeight() - 3f * d, label);
         }
     }
