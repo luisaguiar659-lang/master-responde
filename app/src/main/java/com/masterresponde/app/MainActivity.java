@@ -387,6 +387,7 @@ public class MainActivity extends Activity {
         drawerLink(modules, "Mensagens e Tempos", "msgtext", CYAN, () -> launchFromMenu(new Intent(this, MessageSettingsActivity.class)));
         drawerLink(modules, "Grupos", "people", CYAN, () -> launchFromMenu(new Intent(this, GroupsActivity.class)));
         drawerLink(modules, "Categorias", "layers", CYAN, () -> launchFromMenu(new Intent(this, CategoriesActivity.class)));
+        drawerLink(modules, "Painel GerenciaApp", "play", ORANGE, () -> launchFromMenu(new Intent(this, GerenciaAppActivity.class)));
 
         // Controle e diagnóstico
         LinearLayout control = drawerBox("gear", ORANGE, "CONTROLE E DIAGNÓSTICO", ORANGE);
