@@ -26,13 +26,15 @@ final class PanelCapture {
             "function norm(v) { return String(v || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/\\s+/g, ' ').trim().toUpperCase(); }\n" +
             "function valid(t) {\n" +
             "var n = norm(t);\n" +
-            "return /HTTPS?:\\/\\//.test(n) && /USUARIO|USERNAME|USER ?:|LOGIN ?:/.test(n) && /SENHA|PASSWORD|PASS ?:/.test(n);\n" +
+            "var rest = n.replace(/HTTPS?:\\/\\/\\S+/g, ' ');\n" +
+            "return /HTTPS?:\\/\\//.test(n) && /USUARIO|USERNAME|USER ?:|LOGIN ?:/.test(rest) && /SENHA|PASSWORD|PASS ?:/.test(rest);\n" +
             "}\n" +
+            "function linkOnly(t) { var n = norm(t); return /^HTTPS?:\\/\\/\\S+$/.test(n) && /USERNAME=/.test(n) && /PASSWORD=/.test(n); }\n" +
             "function shown(e) { return e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden'; }\n" +
             "function all(s, root) { return Array.prototype.slice.call((root || document).querySelectorAll(s)); }\n" +
             "if (!window.__mr) {\n" +
-            "var st = window.__mr = { copied: '' };\n" +
-            "var keep = function (t) { if (t && (valid(t) || !valid(st.copied))) st.copied = String(t); };\n" +
+            "var st = window.__mr = { copied: '', link: '' };\n" +
+            "var keep = function (t) { if (!t) return; if (linkOnly(t)) st.link = String(t); else if (valid(t) || !valid(st.copied)) st.copied = String(t); };\n" +
             "try {\n" +
             "if (navigator.clipboard) {\n" +
             "navigator.clipboard.writeText = function (t) { keep(t); return Promise.resolve(); };\n" +
@@ -93,7 +95,8 @@ final class PanelCapture {
             "return { e: target, s: score };\n" +
             "})\n" +
             ".filter(function (x, i, a) { return a.findIndex(function (y) { return y.e === x.e; }) === i; })\n" +
-            ".sort(function (a, b) { return b.s - a.s; });\n" +
+            ".reverse().sort(function (a, b) { return b.s - a.s; });\n" +
+            "out.buttons = picks.length;\n" +
             "if (picks.length) {\n" +
             "var el = picks[clickIndex % picks.length].e;\n" +
             "el.scrollIntoView({ block: 'center' });\n" +
@@ -105,6 +108,7 @@ final class PanelCapture {
             "all('body *').forEach(function (x) { if (x.scrollHeight > x.clientHeight + 40) x.scrollTop += Math.max(400, x.clientHeight * 0.8); });\n" +
             "}\n" +
             "}\n" +
+            "out.link = window.__mr.link;\n" +
             "out.diag = 'janelas=' + dialogs.length + '; botoes=' + buttons.map(label).filter(function (l) { return l && l.length <= 30 && !/@|HTTP|\\d{4}/.test(l); }).slice(-12).join(' | ');\n" +
             "return JSON.stringify(out);\n" +
             "})\n";
@@ -126,26 +130,38 @@ final class PanelCapture {
     }
 
     static void start(WebView web, Handler handler, Callback callback) {
-        tick(web, handler, callback, 0, -1, 0, "");
+        tick(web, handler, callback, 0, -1, 0, 1, "", "");
     }
 
     private static void tick(WebView web, Handler handler, Callback callback,
-                             int ticks, int lastClick, int clicks, String diagnostic) {
+                             int ticks, int lastClick, int clicks, int buttons,
+                             String link, String diagnostic) {
         if (ticks >= MAX_TICKS) {
+            if (!link.isEmpty()) {
+                // o painel só ofereceu o link: melhor enviar do que perder o teste
+                callback.onCaptured(link);
+                return;
+            }
             callback.onFailed((clicks == 0 ? "COPIAR não localizado; " : "COPIAR clicado; ") + diagnostic);
             return;
         }
-        boolean click = lastClick < 0 || (clicks < 4 && ticks - lastClick >= 8);
-        boolean dom = clicks > 0 ? ticks - lastClick >= 4 || clicks > 1 : ticks >= 24;
+        int limit = Math.max(1, Math.min(buttons, 8));
+        boolean click = lastClick < 0 || (clicks < limit && ticks - lastClick >= 3);
+        // primeiro tenta todos os botões COPIAR, depois lê o texto da janela
+        boolean dom = ticks >= 40 || (clicks >= limit && ticks - lastClick >= 2);
         try {
             web.evaluateJavascript(SCRIPT + "(" + click + "," + dom + "," + clicks + ")", value -> {
                 String result = "";
                 String diag = diagnostic;
                 boolean clicked = false;
+                String found = link;
+                int count = buttons;
                 try {
                     JSONObject o = new JSONObject(String.valueOf(new JSONTokener(value).nextValue()));
                     result = o.optString("result").trim();
                     clicked = o.optBoolean("clicked");
+                    if (!o.optString("link").isEmpty()) found = o.optString("link");
+                    if (o.optInt("buttons") > 0) count = o.optInt("buttons");
                     if (!o.optString("diag").isEmpty()) diag = o.optString("diag");
                 } catch (Exception ignored) {
                 }
@@ -156,7 +172,10 @@ final class PanelCapture {
                 final String d = diag;
                 final int at = clicked ? ticks : lastClick;
                 final int n = clicked ? clicks + 1 : clicks;
-                handler.postDelayed(() -> tick(web, handler, callback, ticks + 1, at, n, d), INTERVAL_MS);
+                final int total = count;
+                final String onlyLink = found;
+                handler.postDelayed(() -> tick(web, handler, callback, ticks + 1, at, n,
+                        total, onlyLink, d), INTERVAL_MS);
             });
         } catch (Throwable e) {
             callback.onFailed("painel indisponível");
