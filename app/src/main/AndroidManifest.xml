@@ -127,6 +127,10 @@
             android:authorities="com.masterresponde.app.failurealert"
             android:exported="false"/>
 
+        <receiver
+            android:name=".FollowUpReminder"
+            android:exported="false"/>
+
         <service
             android:name=".NotificationAccessService"
             android:label="MASTER RESPONDE"
