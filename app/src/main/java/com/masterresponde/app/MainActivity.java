@@ -614,11 +614,11 @@ public class MainActivity extends Activity {
         period = Math.max(0, Math.min(2, prefs.getInt("dash_period", PERIOD_TODAY)));
 
         // ---- Hero no modelo da prévia ----
-        content.addView(buildHero(), lp(-1, dp(208), 0, 0, 0, dp(12)));
+        content.addView(buildHero(), lp(-1, dp(168), 0, 0, 0, dp(8)));
 
         // ---- Status do sistema (linhas da prévia) ----
         content.addView(sectionHeader("pulse", CYAN, "STATUS DO SISTEMA", ""),
-                lp(-1, -2, dp(2), 0, dp(2), dp(4)));
+                lp(-1, -2, dp(2), 0, dp(2), dp(2)));
         LinearLayout statusRow = new LinearLayout(this);
         statusRow.setOrientation(LinearLayout.VERTICAL);
         waChip = addStatusCard(statusRow, "whatsapp", GREEN, "WhatsApp Business", GREEN, this::openNotificationAccess);
@@ -626,11 +626,11 @@ public class MainActivity extends Activity {
                 () -> startActivity(new Intent(this, MasterflixActivity.class)));
         stvChip = addStatusCard(statusRow, "stv", GREEN, "STV+", GREEN,
                 () -> startActivity(new Intent(this, StvPlusActivity.class)));
-        content.addView(statusRow, lp(-1, -2, 0, 0, 0, dp(12)));
+        content.addView(statusRow, lp(-1, -2, 0, 0, 0, dp(8)));
 
         // ---- Atalhos rápidos 3x2 (prévia) ----
         content.addView(sectionHeader("rocket", CYAN, "ATALHOS RÁPIDOS", ""),
-                lp(-1, -2, dp(2), 0, dp(2), dp(6)));
+                lp(-1, -2, dp(2), 0, dp(2), dp(4)));
         LinearLayout quickRow = new LinearLayout(this);
         quickRow.setOrientation(LinearLayout.HORIZONTAL);
         addQuick(quickRow, "book", GREEN, "Regras",
@@ -639,7 +639,7 @@ public class MainActivity extends Activity {
                 () -> startActivity(new Intent(this, ResellersActivity.class)));
         addQuick(quickRow, "msgtext", GREEN, "Mensagens",
                 () -> startActivity(new Intent(this, MessageSettingsActivity.class)));
-        content.addView(quickRow, lp(-1, dp(92), 0, 0, 0, dp(6)));
+        content.addView(quickRow, lp(-1, dp(76), 0, 0, 0, dp(5)));
         LinearLayout quickRow2 = new LinearLayout(this);
         quickRow2.setOrientation(LinearLayout.HORIZONTAL);
         addQuick(quickRow2, "people", GREEN, "Grupos",
@@ -648,7 +648,7 @@ public class MainActivity extends Activity {
                 () -> startActivity(new Intent(this, GerenciaAppActivity.class)));
         addQuick(quickRow2, "bars", ORANGE, "Relatórios",
                 () -> startActivity(new Intent(this, AttendanceReportsActivity.class)));
-        content.addView(quickRow2, lp(-1, dp(92), 0, 0, 0, dp(12)));
+        content.addView(quickRow2, lp(-1, dp(76), 0, 0, 0, dp(10)));
 
         // ---- Automação (BOT + 2º plano, preservados) ----
         content.addView(sectionHeader("robot", CYAN, "AUTOMAÇÃO", ""),
@@ -813,8 +813,8 @@ public class MainActivity extends Activity {
         // Robô Master Play correto: preto/prata, olhos verde neon, trono dourado
         ImageView mascot = new ImageView(this);
         mascot.setImageResource(R.drawable.master_play_hero);
-        mascot.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        panel.addView(mascot, new FrameLayout.LayoutParams(dp(196), -1, Gravity.START));
+        mascot.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        panel.addView(mascot, new FrameLayout.LayoutParams(dp(180), -1, Gravity.START | Gravity.CENTER_VERTICAL));
 
         // Menu (topo esquerdo) e sino (topo direito), como na prévia
         FrameLayout menuBtn = new FrameLayout(this);
@@ -823,8 +823,8 @@ public class MainActivity extends Activity {
                 new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
         menuBtn.setContentDescription("Abrir menu");
         menuBtn.setOnClickListener(v -> openMenu());
-        FrameLayout.LayoutParams menuLp = new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP | Gravity.START);
-        menuLp.setMargins(dp(10), dp(10), 0, 0);
+        FrameLayout.LayoutParams menuLp = new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.TOP | Gravity.START);
+        menuLp.setMargins(dp(8), dp(8), 0, 0);
         panel.addView(menuBtn, menuLp);
 
         FrameLayout bell = new FrameLayout(this);
@@ -843,29 +843,29 @@ public class MainActivity extends Activity {
         bell.addView(bellDot, dotLp);
         bell.setContentDescription("Histórico de eventos");
         bell.setOnClickListener(v -> startActivity(new Intent(this, EventHistoryActivity.class)));
-        FrameLayout.LayoutParams bellLp = new FrameLayout.LayoutParams(dp(46), dp(46), Gravity.TOP | Gravity.END);
-        bellLp.setMargins(0, dp(10), dp(10), 0);
+        FrameLayout.LayoutParams bellLp = new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP | Gravity.END);
+        bellLp.setMargins(0, dp(8), dp(8), 0);
         panel.addView(bell, bellLp);
 
         // Marca grande à direita: coroa + MASTER prata / RESPONDE verde neon
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
         texts.setGravity(Gravity.CENTER_VERTICAL);
-        texts.addView(icon("crown", NeonUi.GOLD), lp(dp(34), dp(24), dp(52), 0, 0, 0));
-        TextView master = text("MASTER", 34, Color.WHITE, true);
+        texts.addView(icon("crown", NeonUi.GOLD), lp(dp(30), dp(20), dp(46), 0, 0, 0));
+        TextView master = text("MASTER", 30, Color.WHITE, true);
         master.setTypeface(Typeface.create("sans-serif-black", Typeface.ITALIC));
         master.setMaxLines(1);
-        autoFit(master, 20, 34);
+        autoFit(master, 18, 30);
         texts.addView(master, lp(-1, -2, 0, dp(1), 0, 0));
-        TextView responde = text("RESPONDE", 30, GREEN, true);
+        TextView responde = text("RESPONDE", 27, GREEN, true);
         responde.setTypeface(Typeface.create("sans-serif-black", Typeface.ITALIC));
         responde.setMaxLines(1);
-        autoFit(responde, 18, 30);
+        autoFit(responde, 16, 27);
         texts.addView(responde, lp(-1, -2, 0, 0, 0, dp(4)));
         View underline = new View(this);
         underline.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
                 new int[]{GREEN, Color.argb(0, 0, 230, 125)}));
-        texts.addView(underline, lp(-1, dp(3), 0, 0, dp(8), dp(10)));
+        texts.addView(underline, lp(-1, dp(3), 0, 0, dp(8), dp(8)));
 
         boolean enabled = prefs.getBoolean("bot_enabled", false);
         LinearLayout botRow = new LinearLayout(this);
@@ -895,10 +895,10 @@ public class MainActivity extends Activity {
         texts.addView(botRow, lp(-1, -2, 0, 0, dp(6), 0));
 
         FrameLayout.LayoutParams textsLp = new FrameLayout.LayoutParams(-1, -1);
-        textsLp.leftMargin = dp(188);
+        textsLp.leftMargin = dp(174);
         textsLp.rightMargin = dp(10);
-        textsLp.topMargin = dp(30);
-        textsLp.bottomMargin = dp(10);
+        textsLp.topMargin = dp(24);
+        textsLp.bottomMargin = dp(8);
         panel.addView(texts, textsLp);
         return panel;
     }
@@ -920,8 +920,8 @@ public class MainActivity extends Activity {
         barBg.setColor(GREEN);
         barBg.setCornerRadius(dp(2));
         bar.setBackground(barBg);
-        row.addView(bar, new LinearLayout.LayoutParams(dp(4), dp(18)));
-        TextView t = text(title, 13, Color.WHITE, true);
+        row.addView(bar, new LinearLayout.LayoutParams(dp(4), dp(16)));
+        TextView t = text(title, 12.5f, Color.WHITE, true);
         t.setLetterSpacing(0.05f);
         if (!suffix.isEmpty()) {
             SpannableString sp = new SpannableString(title + " " + suffix);
@@ -944,7 +944,7 @@ public class MainActivity extends Activity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(dp(12), dp(8), dp(10), dp(8));
+        card.setPadding(dp(10), dp(6), dp(8), dp(6));
         card.setBackground(NeonUi.glass(this, 20, NeonUi.NEON_DEEP, NeonUi.NEON));
         glow(card, GREEN);
 
@@ -958,20 +958,20 @@ public class MainActivity extends Activity {
             logo.setText(stv);
             logo.setGravity(Gravity.CENTER);
             tile.addView(logo, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
-            card.addView(tile, new LinearLayout.LayoutParams(dp(52), dp(52)));
+            card.addView(tile, new LinearLayout.LayoutParams(dp(44), dp(44)));
         } else {
             card.addView(NeonUi.iconTile(this, iconName, iconColor),
-                    new LinearLayout.LayoutParams(dp(52), dp(52)));
+                    new LinearLayout.LayoutParams(dp(44), dp(44)));
         }
 
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(dp(12), 0, dp(6), 0);
-        TextView label = text(name, 15.5f, Color.WHITE, true);
+        col.setPadding(dp(10), 0, dp(6), 0);
+        TextView label = text(name, 15f, Color.WHITE, true);
         label.setMaxLines(1);
         autoFit(label, 11, 16);
         col.addView(label, new LinearLayout.LayoutParams(-1, -2));
-        TextView sub = text("● ...", 11.5f, Color.rgb(170, 200, 180), false);
+        TextView sub = text("● ...", 11f, Color.rgb(170, 200, 180), false);
         sub.setMaxLines(1);
         autoFit(sub, 8, 12);
         col.addView(sub, new LinearLayout.LayoutParams(-1, -2));
@@ -1001,8 +1001,8 @@ public class MainActivity extends Activity {
             card.setOnClickListener(v -> click.run());
         }
 
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(70));
-        lp.setMargins(0, dp(4), 0, dp(4));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(58));
+        lp.setMargins(0, dp(3), 0, dp(3));
         parent.addView(card, lp);
         return new Chip(state, sub, dot, pill);
     }
@@ -1038,16 +1038,16 @@ public class MainActivity extends Activity {
         LinearLayout tile = new LinearLayout(this);
         tile.setOrientation(LinearLayout.VERTICAL);
         tile.setGravity(Gravity.CENTER);
-        tile.setPadding(dp(2), dp(8), dp(2), dp(8));
+        tile.setPadding(dp(2), dp(6), dp(2), dp(6));
         tile.setBackground(NeonUi.glass(this, 20, NeonUi.NEON_DEEP, NeonUi.NEON));
         glow(tile, GREEN);
         tile.addView(NeonUi.iconTile(this, iconName, accent),
-                new LinearLayout.LayoutParams(dp(46), dp(46)));
+                new LinearLayout.LayoutParams(dp(38), dp(38)));
         TextView caption = text(label, 11.5f, Color.WHITE, true);
         caption.setGravity(Gravity.CENTER);
         caption.setMaxLines(1);
         autoFit(caption, 8, 12);
-        tile.addView(caption, lp(-1, -2, 0, dp(6), 0, 0));
+        tile.addView(caption, lp(-1, -2, 0, dp(4), 0, 0));
         tile.setClickable(true);
         tile.setFocusable(true);
         tile.setOnClickListener(v -> action.run());

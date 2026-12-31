@@ -21,7 +21,10 @@ atalhos em grade e barra inferior flutuante em pílula.
   status do sistema em linhas (ícone circular + nome + subtexto + pílula
   Online/Ativa/Salvo + chevron), atalhos rápidos 3×2 (Regras, Revendas,
   Mensagens, Grupos, GerenciaApp, Relatórios) e barra inferior flutuante
-  acima da navegação do Android (insets respeitados).
+  acima da navegação do Android (insets respeitados). Ajuste fino pós-teste:
+  o recorte do robô não mostra texto cortado (fade para o preto nas bordas)
+  e hero/status/atalhos foram compactados para os seis atalhos caberem
+  inteiros na primeira tela.
 - Novo ícone do aplicativo a partir da arte aprovada (robô com coroa
   dourada e balão de conversa com play): adaptive icon em
   `mipmap-anydpi-v26/ic_launcher_neon.xml`; os PNGs são gerados no build
