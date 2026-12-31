@@ -1,0 +1,29 @@
+# Android / Gradle
+.gradle/
+**/build/
+local.properties
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# APKs e bundles gerados
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Assinatura e segredos — nunca enviar ao repositório
+*.jks
+*.keystore
+keystore.properties
+.env
+.env.*
+
+# Sistema operacional e editores
+.DS_Store
+Thumbs.db
+.vscode/
+*.swp
+*~
