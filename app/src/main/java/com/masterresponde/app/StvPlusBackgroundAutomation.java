@@ -100,6 +100,7 @@ public final class StvPlusBackgroundAutomation {
                 MessageSettings.MSG_STV_TEST_SUCCESS,
                 MessageSettings.DEFAULT_STV_TEST_SUCCESS,
                 MessageSettings.variables("RESULTADO", result));
+        if (sent) FollowUpReminder.schedule(context, notification);
         EventLog.add(context, sent ? "RESPOSTA ENVIADA" : "FALHA", "STV+",
                 "Geração de teste concluída", sent ? "TESTE ENVIADO" : "FALHA NO ENVIO");
         status(sent?"Teste STV+ gerado e enviado.":"Teste STV+ gerado, mas o WhatsApp não confirmou o envio.");

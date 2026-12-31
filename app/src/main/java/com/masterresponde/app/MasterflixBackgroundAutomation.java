@@ -484,6 +484,8 @@ public class MasterflixBackgroundAutomation {
                         fullContent
                 );
 
+        if (sent) FollowUpReminder.schedule(context, whatsappNotification);
+
         EventLog.add(
                 context,
                 sent ? "RESPOSTA ENVIADA" : "FALHA",

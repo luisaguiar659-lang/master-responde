@@ -22,7 +22,8 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Avisa no celular quando o histórico registra uma FALHA.
+ * Avisa no celular quando o histórico registra uma FALHA
+ * e mantém uma notificação silenciosa com o resumo do dia.
  * É um ContentProvider só para o Android iniciá-lo junto com o app,
  * sem alterar nenhuma outra classe. Apenas lê o histórico.
  */
@@ -58,6 +59,7 @@ public final class FailureAlert extends ContentProvider {
                 JSONObject e = events.optJSONObject(i);
                 if (e == null || e.optLong("time") <= lastSeen) continue;
                 newest = Math.max(newest, e.optLong("time"));
+                count(context, e);
                 if (!"FALHA".equals(e.optString("type"))) continue;
                 if (e.optString("detail").startsWith("Diagnóstico")) continue;
                 show(context, e.optString("module"),
@@ -66,6 +68,45 @@ public final class FailureAlert extends ContentProvider {
             lastSeen = newest;
         } catch (Exception ignored) {
         }
+    }
+
+    /** Contadores próprios: não dependem do limite de linhas do histórico. */
+    private void count(Context context, JSONObject e) {
+        boolean test = "TESTE ENVIADO".equals(e.optString("result"));
+        boolean failure = "FALHA".equals(e.optString("type"))
+                && !e.optString("detail").startsWith("Diagnóstico");
+        if (!test && !failure) return;
+
+        SharedPreferences p = context.getSharedPreferences(
+                "master_responde_resumo", Context.MODE_PRIVATE);
+        String today = EventLog.dayKey(e.optLong("time"));
+        boolean sameDay = today.equals(p.getString("day", ""));
+        int masterflix = sameDay ? p.getInt("masterflix", 0) : 0;
+        int stv = sameDay ? p.getInt("stv", 0) : 0;
+        int failures = sameDay ? p.getInt("failures", 0) : 0;
+
+        if (test && "MasterFlix".equals(e.optString("module"))) masterflix++;
+        else if (test && "STV+".equals(e.optString("module"))) stv++;
+        if (failure) failures++;
+
+        p.edit().putString("day", today)
+                .putInt("masterflix", masterflix)
+                .putInt("stv", stv)
+                .putInt("failures", failures)
+                .apply();
+
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        if (manager == null) return;
+        manager.createNotificationChannel(new NotificationChannel(
+                "resumo", "Resumo do dia", NotificationManager.IMPORTANCE_LOW));
+        String text = "MasterFlix: " + masterflix + " • STV+: " + stv
+                + " • Falhas: " + failures;
+        manager.notify(902, new Notification.Builder(context, "resumo")
+                .setSmallIcon(android.R.drawable.stat_notify_more)
+                .setContentTitle("Testes de hoje")
+                .setContentText(text)
+                .setStyle(new Notification.BigTextStyle().bigText(text))
+                .build());
     }
 
     private void show(Context context, String module, String text) {
