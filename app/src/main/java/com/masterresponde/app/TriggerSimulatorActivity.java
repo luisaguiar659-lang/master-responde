@@ -21,7 +21,7 @@ import java.util.Locale;
 
 public class TriggerSimulatorActivity extends Activity {
     private final int bg = Color.rgb(5, 17, 11);
-    private final int panel = Color.rgb(3, 57, 15);
+    private final int panel = Color.rgb(2, 14, 7);
     private final int white = Color.WHITE;
     private final int muted = Color.rgb(160, 184, 168);
     private final int accent = Color.rgb(0, 214, 143);

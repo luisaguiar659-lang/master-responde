@@ -370,6 +370,22 @@ public class NeonIconView extends View {
                 path.close();
                 c.drawPath(path, fill);
                 break;
+            case "crown":
+                path.reset();
+                path.moveTo(3, 18);
+                path.lineTo(4.5f, 7);
+                path.lineTo(9, 12);
+                path.lineTo(12, 5);
+                path.lineTo(15, 12);
+                path.lineTo(19.5f, 7);
+                path.lineTo(21, 18);
+                path.close();
+                c.drawPath(path, fill);
+                line(c, 4, 20.5f, 20, 20.5f);
+                break;
+            case "check":
+                poly(c, 4.5f, 12.5f, 9.5f, 17.5f, 19.5f, 6.5f);
+                break;
             default:
                 circle(c, 12, 12, 6);
                 break;

@@ -282,7 +282,7 @@ public class ConversationInboxActivity extends Activity {
                 card.setOrientation(LinearLayout.VERTICAL);
                 card.setPadding(dp(12), dp(10), dp(12), dp(10));
                 card.setBackground(roundedBackground(
-                        outgoing ? Color.rgb(4, 48, 24) : Color.rgb(3, 28, 14),
+                        outgoing ? Color.rgb(2, 28, 14) : Color.rgb(2, 14, 7),
                         outgoing ? Color.rgb(0, 190, 150) : Color.rgb(0, 200, 72), 10, 1));
                 card.addView(text((outgoing ? "MASTER RESPONDE" : "CLIENTE") +
                         "  •  " + date(time), 10,

@@ -455,7 +455,7 @@ ScrollView scroll = new ScrollView(this);
         );
         networkStatus.setPadding(dp(10), dp(10), dp(10), dp(10));
         networkStatus.setMinLines(3);
-        networkStatus.setBackgroundColor(Color.rgb(3, 22, 11));
+        networkStatus.setBackgroundColor(Color.BLACK);
         browserCard.addView(networkStatus);
 
         Button networkTestButton = actionButton(

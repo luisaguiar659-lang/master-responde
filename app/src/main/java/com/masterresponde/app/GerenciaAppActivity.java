@@ -83,10 +83,10 @@ public class GerenciaAppActivity extends Activity {
         header.addView(back, new LinearLayout.LayoutParams(dp(52), dp(52)));
 
         FrameLayout robotRing = new FrameLayout(this);
-        robotRing.setBackground(NeonUi.circle(this, Color.rgb(8, 26, 14), NeonUi.GOLD));
+        robotRing.setBackground(NeonUi.circle(this, Color.BLACK, NeonUi.GOLD));
         ImageView robot = new ImageView(this);
-        robot.setImageResource(R.drawable.mascot_head);
-        robot.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        robot.setImageResource(R.drawable.ic_launcher_neon);
+        robot.setScaleType(ImageView.ScaleType.CENTER_CROP);
         robotRing.addView(robot, new FrameLayout.LayoutParams(dp(50), dp(50), Gravity.CENTER));
         LinearLayout.LayoutParams ringLp = new LinearLayout.LayoutParams(dp(60), dp(60));
         ringLp.leftMargin = dp(4);

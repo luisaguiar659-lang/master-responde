@@ -33,9 +33,9 @@ import android.widget.TextView;
 final class NeonUi {
 
     // Paleta Master Play Neon
-    static final int BG = Color.rgb(2, 8, 5);
-    static final int PANEL = Color.rgb(6, 20, 12);
-    static final int PANEL_DEEP = Color.rgb(3, 12, 7);
+    static final int BG = Color.BLACK;
+    static final int PANEL = Color.rgb(3, 10, 6);
+    static final int PANEL_DEEP = Color.BLACK;
     static final int NEON = Color.rgb(57, 255, 120);
     static final int NEON_SOFT = Color.rgb(0, 230, 125);
     static final int NEON_DEEP = Color.rgb(0, 170, 80);
@@ -60,7 +60,7 @@ final class NeonUi {
 
     /** Cartão de vidro escuro com borda verde neon em degradê. */
     static LayerDrawable glass(Context c, int radiusDp) {
-        return glass(c, radiusDp, NEON_DEEP, GOLD_DEEP);
+        return glass(c, radiusDp, NEON_DEEP, NEON);
     }
 
     static LayerDrawable glass(Context c, int radiusDp, int borderA, int borderB) {
@@ -90,7 +90,7 @@ final class NeonUi {
     static GradientDrawable pillSecondary(Context c) {
         GradientDrawable d = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Color.rgb(10, 34, 20), Color.rgb(4, 16, 9)});
+                new int[]{Color.rgb(4, 16, 9), Color.BLACK});
         d.setCornerRadius(dp(c, 27));
         d.setStroke(dp(c, 1), NEON_DEEP);
         return d;
@@ -193,8 +193,8 @@ final class NeonUi {
         FrameLayout frame = new FrameLayout(a);
         GradientDrawable bg = new GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{Color.rgb(2, 10, 6), Color.rgb(4, 34, 18),
-                        Color.rgb(3, 16, 9), Color.rgb(46, 32, 6)});
+                new int[]{Color.BLACK, Color.rgb(2, 22, 11),
+                        Color.BLACK, Color.rgb(24, 17, 3)});
         frame.setBackground(bg);
         frame.addView(new NeonAccentView(a), new FrameLayout.LayoutParams(-1, -1));
 
@@ -204,7 +204,7 @@ final class NeonUi {
         row.setPadding(dp(a, 10), dp(a, 8), dp(a, 12), dp(a, 8));
 
         FrameLayout back = new FrameLayout(a);
-        back.setBackground(circle(a, Color.rgb(6, 30, 17), NEON_DEEP));
+        back.setBackground(circle(a, Color.BLACK, NEON_DEEP));
         back.addView(new NeonIconView(a, "back", NEON),
                 new FrameLayout.LayoutParams(dp(a, 24), dp(a, 24), Gravity.CENTER));
         back.setContentDescription("Voltar");
@@ -212,10 +212,10 @@ final class NeonUi {
         row.addView(back, new LinearLayout.LayoutParams(dp(a, 46), dp(a, 46)));
 
         FrameLayout robotRing = new FrameLayout(a);
-        robotRing.setBackground(circle(a, Color.rgb(8, 26, 14), GOLD));
+        robotRing.setBackground(circle(a, Color.BLACK, GOLD));
         ImageView robot = new ImageView(a);
-        robot.setImageResource(R.drawable.mascot_head);
-        robot.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        robot.setImageResource(R.drawable.ic_launcher_neon);
+        robot.setScaleType(ImageView.ScaleType.CENTER_CROP);
         robotRing.addView(robot,
                 new FrameLayout.LayoutParams(dp(a, 52), dp(a, 52), Gravity.CENTER));
         LinearLayout.LayoutParams ringLp = new LinearLayout.LayoutParams(dp(a, 62), dp(a, 62));
@@ -365,14 +365,14 @@ final class NeonUi {
         Context c = v.getContext();
         if (v instanceof EditText) {
             EditText e = (EditText) v;
-            e.setBackground(rounded(c, Color.rgb(4, 18, 10), NEON_DEEP, 16));
+            e.setBackground(rounded(c, Color.rgb(2, 10, 6), NEON_DEEP, 16));
             e.setTextColor(Color.WHITE);
             e.setHintTextColor(Color.rgb(120, 150, 130));
             e.setPadding(dp(c, 14), dp(c, 12), dp(c, 14), dp(c, 12));
             return;
         }
         if (v instanceof Spinner) {
-            v.setBackground(rounded(c, Color.rgb(4, 18, 10), NEON_DEEP, 16));
+            v.setBackground(rounded(c, Color.rgb(2, 10, 6), NEON_DEEP, 16));
             v.setPadding(dp(c, 10), dp(c, 6), dp(c, 10), dp(c, 6));
             return;
         }
@@ -389,7 +389,7 @@ final class NeonUi {
             String label = b.getText() == null ? "" : b.getText().toString();
             // Botões só de ícone (voltar/recarregar) ficam circulares.
             if (label.trim().length() <= 1) {
-                b.setBackground(circle(c, Color.rgb(6, 30, 17), NEON_DEEP));
+                b.setBackground(circle(c, Color.BLACK, NEON_DEEP));
                 b.setTextColor(NEON);
                 b.setStateListAnimator(null);
                 return;
