@@ -765,6 +765,7 @@ ScrollView scroll = new ScrollView(this);
             chip.setBackground(selected ? NeonUi.pillPrimary(this)
                     : NeonUi.pillSecondary(this));
             chip.setTextColor(selected ? Color.rgb(2, 26, 12) : Color.WHITE);
+            chip.setTag("neon_keep");
             chip.setOnClickListener(v -> {
                 filterMode = mode;
                 renderRules();

@@ -282,6 +282,7 @@ final class NeonUi {
                 || (s.contains("ATIVAR") && !s.contains("DESATIVAR"))
                 || s.contains("ENVIAR") || s.contains("CONFIRMAR")
                 || s.contains("CONECTAR") || s.contains("INICIAR")
+                || s.contains("FERRAMENTAS")
                 || s.startsWith("+");
     }
 
@@ -312,6 +313,9 @@ final class NeonUi {
     static void styleButtons(View v, boolean[] first) {
         if (v instanceof Button) {
             Button b = (Button) v;
+            if ("neon_keep".equals(b.getTag())) {
+                return;
+            }
             String label = b.getText() == null ? "" : b.getText().toString();
             boolean primary = first[0] || isPrimaryLabel(label);
             first[0] = false;
@@ -379,6 +383,9 @@ final class NeonUi {
         }
         if (v instanceof Button) {
             Button b = (Button) v;
+            if ("neon_keep".equals(b.getTag())) {
+                return;
+            }
             String label = b.getText() == null ? "" : b.getText().toString();
             // Botões só de ícone (voltar/recarregar) ficam circulares.
             if (label.trim().length() <= 1) {
