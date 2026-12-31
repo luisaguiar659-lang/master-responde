@@ -9,7 +9,6 @@ import android.webkit.CookieManager;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.webkit.JavascriptInterface;
 import org.json.JSONObject;
 
 /** Automação STV+ isolada; não utiliza estado nem classes de automação MasterFlix. */
@@ -25,9 +24,6 @@ public final class StvPlusBackgroundAutomation {
     private boolean finished;
     private boolean dashboard;
     private int attempts;
-    private int copyAttempts;
-    private int captureAttempts;
-    private volatile String capturedCopyText = "";
 
     private StvPlusBackgroundAutomation(Context c, Notification n, SharedPreferences p, String m) {
         context=c.getApplicationContext(); notification=n; prefs=p; mode="adult".equals(m)?"adult":"standard";
@@ -50,7 +46,7 @@ public final class StvPlusBackgroundAutomation {
             CookieManager cookies=CookieManager.getInstance();
             cookies.setAcceptCookie(true);
             if(android.os.Build.VERSION.SDK_INT>=21) cookies.setAcceptThirdPartyCookies(web,true);
-            web.addJavascriptInterface(new Bridge(), "StvBridge");
+            PanelCapture.giveSize(context,web);
             web.setWebViewClient(new WebViewClient(){
                 @Override public void onPageFinished(WebView v,String u){super.onPageFinished(v,u);inspectPage();}
                 @Override public void doUpdateVisitedHistory(WebView v,String u,boolean reload){super.doUpdateVisitedHistory(v,u,reload);inspectPage();}
@@ -74,38 +70,28 @@ public final class StvPlusBackgroundAutomation {
     }
     private void selectMode(){
         if(finished||web==null)return;attempts++;
+        PanelCapture.install(web);
         String wanted=mode.equals("adult")?"TESTE + ADULTO":"TESTE SEM ADULTO";
         String q=JSONObject.quote(wanted);
         String js="(function(){function n(s){return(s||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase().replace(/\\s+/g,' ').trim();}var t=n("+q+"),a=Array.from(document.querySelectorAll('body *')).filter(e=>e.offsetWidth||e.offsetHeight||e.getClientRects().length).map(e=>({e,t:n(e.innerText||e.textContent||'')})).filter(x=>x.t===t||x.t.startsWith(t)).sort((x,y)=>x.t.length-y.t.length);if(!a.length){window.scrollBy(0,550);return 'missing';}var e=a[0].e.closest('button,a,[role=button],label,[tabindex]')||a[0].e;e.scrollIntoView({block:'center'});e.click();return 'clicked';})();";
-        web.evaluateJavascript(js,v->{if("clicked".equals(decode(v)))handler.postDelayed(this::copyButton,2300L);else if(attempts<22)handler.postDelayed(this::selectMode,650L);else fail("A modalidade "+wanted+" não foi encontrada no painel.");});
+        web.evaluateJavascript(js,v->{if("clicked".equals(decode(v)))handler.postDelayed(this::capture,1200L);else if(attempts<22)handler.postDelayed(this::selectMode,650L);else fail("A modalidade "+wanted+" não foi encontrada no painel.");});
     }
-    private void copyButton(){
-        if(finished||web==null)return;copyAttempts++;
-        installCopyHook();
-        String js="(function(){var a=Array.from(document.querySelectorAll('button,a,[role=button],*')).filter(e=>(e.offsetWidth||e.offsetHeight||e.getClientRects().length)&&(e.innerText||e.textContent||'').trim().toUpperCase()==='COPIAR');if(a.length){a.sort((x,y)=>(x.innerText||x.textContent||'').length-(y.innerText||y.textContent||'').length);var e=a[0].closest('button,a,[role=button]')||a[0];try{e.scrollIntoView({block:'center'});}catch(x){}e.click();return 'clicked';}window.scrollBy(0,600);return 'scroll';})();";
-        web.evaluateJavascript(js,v->{if("clicked".equals(decode(v))){captureAttempts=0;handler.postDelayed(this::waitForCapturedText,350L);}else if(copyAttempts<25)handler.postDelayed(this::copyButton,500L);else fail("O botão COPIAR não foi encontrado.");});
-    }
-    private void installCopyHook(){
+    private void capture(){
         if(finished||web==null)return;
-        String js="(function(){try{if(window.__stvCopyHook)return 'ok';window.__stvCopyHook=true;"
-                +"if(navigator.clipboard&&navigator.clipboard.writeText){var original=navigator.clipboard.writeText.bind(navigator.clipboard);"
-                +"navigator.clipboard.writeText=function(t){try{window.StvBridge.copiedText(String(t||''));}catch(e){}return original(t);};}"
-                +"document.addEventListener('copy',function(e){try{var t=e.clipboardData?e.clipboardData.getData('text/plain'):'';"
-                +"if(!t&&window.getSelection)t=String(window.getSelection()||'');if(t)window.StvBridge.copiedText(t);}catch(x){}},true);"
-                +"return 'ok';}catch(e){return 'error';}})();";
-        web.evaluateJavascript(js,null);
-    }
-    private void waitForCapturedText(){
-        if(finished)return;
-        String value=capturedCopyText==null?"":capturedCopyText.trim();
-        if(isValidGeneratedTest(value)){sendResult(value);return;}
-        if(++captureAttempts<18){handler.postDelayed(this::waitForCapturedText,300L);}
-        else extractResult();
+        status("STV+: aguardando o teste e o botão COPIAR");
+        PanelCapture.start(web,handler,new PanelCapture.Callback(){
+            @Override public void onCaptured(String text){sendResult(text);}
+            @Override public void onFailed(String diagnostic){
+                if(finished)return;
+                EventLog.add(context,"FALHA","STV+","Diagnóstico do painel",diagnostic);
+                fail("Não consegui capturar o teste gerado.");
+            }
+        });
     }
     private void sendResult(String result){
         if(finished)return;
         if(!isValidGeneratedTest(result)){
-            extractResult();
+            fail("O painel não disponibilizou um teste completo.");
             return;
         }
         finished=true;
@@ -120,18 +106,12 @@ public final class StvPlusBackgroundAutomation {
         cleanup();
     }
 
-    private void extractResult(){
-        if(finished||web==null)return;
-        String js="(function(){var a=Array.from(document.querySelectorAll('textarea,input,pre,code,[contenteditable=true]')).filter(e=>e.offsetWidth||e.offsetHeight||e.getClientRects().length).map(e=>e.value||e.innerText||e.textContent||'').map(x=>(x||'').trim()).filter(x=>x.length>10);return a.sort((x,y)=>y.length-x.length)[0]||'';})();";
-        web.evaluateJavascript(js,v->{String result=decode(v).trim();if(isValidGeneratedTest(result))sendResult(result);else fail("O painel não disponibilizou um teste completo. Verifique a modalidade e tente novamente.");});
-    }
-
     private boolean isValidGeneratedTest(String value){
         if(value==null||value.trim().isEmpty())return false;
         String text=java.text.Normalizer.normalize(value,java.text.Normalizer.Form.NFD)
                 .replaceAll("\\p{M}","").toLowerCase(java.util.Locale.ROOT);
         boolean hasUrl=text.contains("http://")||text.contains("https://");
-        boolean hasUser=text.contains("usuario")||text.contains("username")||text.contains("user:")||text.contains("login:");
+        boolean hasUser=text.contains("usuário")||text.contains("usuario")||text.contains("username")||text.contains("user:")||text.contains("login:");
         boolean hasPass=text.contains("senha")||text.contains("password")||text.contains("pass:");
         return hasUrl&&hasUser&&hasPass;
     }
@@ -146,13 +126,7 @@ public final class StvPlusBackgroundAutomation {
                 MessageSettings.variables("MOTIVO", reason));
         cleanup();
     }
-    private void status(String s){prefs.edit().putString("last_stv_status",s).apply();}
+    private void status(String s){StvPanelConfig.prefs(context).edit().putString("last_stv_status",s).apply();}
     private String decode(String v){if(v==null||"null".equals(v))return"";try{Object o=new org.json.JSONTokener(v).nextValue();return o==null?"":o.toString();}catch(Exception e){return v;}}
-    private void cleanup(){handler.post(()->{try{if(web!=null){web.removeJavascriptInterface("StvBridge");web.stopLoading();web.loadUrl("about:blank");web.destroy();web=null;}}catch(Throwable ignored){}synchronized(LOCK){if(active==this)active=null;}TestAutomationQueue.onStvFinished();});}
-    public class Bridge {
-        @JavascriptInterface
-        public void copiedText(String value) {
-            if (value != null && !value.trim().isEmpty()) capturedCopyText = value.trim();
-        }
-    }
+    private void cleanup(){handler.post(()->{try{if(web!=null){web.stopLoading();web.loadUrl("about:blank");web.destroy();web=null;}}catch(Throwable ignored){}synchronized(LOCK){if(active==this)active=null;}TestAutomationQueue.onStvFinished();});}
 }

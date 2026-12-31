@@ -6,7 +6,6 @@ import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
 import android.webkit.CookieManager;
-import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -37,10 +36,6 @@ public class MasterflixBackgroundAutomation {
     private boolean finished = false;
     private boolean dashboardSeen = false;
     private int productAttempts = 0;
-    private int copyAttempts = 0;
-    private int captureAttempts = 0;
-
-    private volatile String capturedCopyText = "";
 
     private MasterflixBackgroundAutomation(
             Context context,
@@ -120,10 +115,7 @@ public class MasterflixBackgroundAutomation {
                 );
             }
 
-            webView.addJavascriptInterface(
-                    new Bridge(),
-                    "MasterRespondeBridge"
-            );
+            PanelCapture.giveSize(context, webView);
 
             webView.setWebViewClient(
                     new WebViewClient() {
@@ -305,6 +297,7 @@ public class MasterflixBackgroundAutomation {
         }
 
         productAttempts++;
+        PanelCapture.install(webView);
 
         String wanted =
                 JSONObject.quote(
@@ -397,10 +390,8 @@ public class MasterflixBackgroundAutomation {
                                 "Teste: produto localizado e acionado"
                         );
 
-                        installCopyHook();
-
                         handler.postDelayed(
-                                this::findAndClickCopy,
+                                this::capture,
                                 900L
                         );
 
@@ -426,276 +417,22 @@ public class MasterflixBackgroundAutomation {
         );
     }
 
-    private void installCopyHook() {
-        if (finished
-                || webView == null) {
-            return;
-        }
-
-        String script =
-                "(function(){" +
-                        "try{" +
-                        "if(window.__mrCopyHook){return 'ok';}" +
-                        "window.__mrCopyHook=true;" +
-
-                        "if(navigator.clipboard" +
-                        "&&navigator.clipboard.writeText){" +
-
-                        "var original=" +
-                        "navigator.clipboard.writeText.bind(navigator.clipboard);" +
-
-                        "navigator.clipboard.writeText=function(text){" +
-                        "try{" +
-                        "window.MasterRespondeBridge.copiedText(" +
-                        "String(text||'')" +
-                        ");" +
-                        "}catch(e){}" +
-
-                        "try{" +
-                        "return original(text);" +
-                        "}catch(e){" +
-                        "return Promise.resolve();" +
-                        "}" +
-                        "};" +
-                        "}" +
-
-                        "document.addEventListener(" +
-                        "'copy'," +
-                        "function(ev){" +
-                        "try{" +
-                        "var txt='';" +
-
-                        "if(ev.clipboardData){" +
-                        "txt=ev.clipboardData.getData('text/plain')||'';" +
-                        "}" +
-
-                        "if(!txt&&window.getSelection){" +
-                        "txt=String(window.getSelection()||'');" +
-                        "}" +
-
-                        "if(txt){" +
-                        "window.MasterRespondeBridge.copiedText(txt);" +
-                        "}" +
-                        "}catch(e){}" +
-                        "}," +
-                        "true" +
-                        ");" +
-
-                        "return 'ok';" +
-                        "}catch(e){" +
-                        "return 'error';" +
-                        "}" +
-                        "})();";
-
-        webView.evaluateJavascript(
-                script,
-                null
-        );
-    }
-
-    private void findAndClickCopy() {
-        if (finished
-                || webView == null) {
-            return;
-        }
-
-        copyAttempts++;
-
-        installCopyHook();
-
-        String script =
-                "(function(){" +
-                        "function n(v){" +
-                        "return (v||'').replace(/\\s+/g,' ').trim().toUpperCase();" +
-                        "}" +
-
-                        "var all=document.querySelectorAll('body *');" +
-                        "var copy=null;" +
-
-                        "for(var i=0;i<all.length;i++){" +
-                        "var el=all[i];" +
-                        "if(n(el.innerText||el.textContent)==='COPIAR'){" +
-                        "copy=el;" +
-                        "break;" +
-                        "}" +
-                        "}" +
-
-                        "if(copy){" +
-                        "try{" +
-                        "copy.scrollIntoView({behavior:'auto',block:'center'});" +
-                        "}catch(e){}" +
-
-                        "var clickable=copy.closest(" +
-                        "'button,a,[role=button],[tabindex]'" +
-                        ")||copy;" +
-
-                        "try{" +
-                        "clickable.click();" +
-                        "return 'clicked';" +
-                        "}catch(e){" +
-                        "try{" +
-                        "copy.dispatchEvent(new MouseEvent(" +
-                        "'click',{bubbles:true,cancelable:true,view:window}" +
-                        "));" +
-                        "return 'clicked';" +
-                        "}catch(e2){" +
-                        "return 'error';" +
-                        "}" +
-                        "}" +
-                        "}" +
-
-                        // Mesmo sem janela visível, força todos os
-                        // contêineres roláveis para baixo.
-                        "try{window.scrollBy(0,700);}catch(e){}" +
-                        "var nodes=document.querySelectorAll('body *');" +
-
-                        "for(var j=0;j<nodes.length;j++){" +
-                        "var x=nodes[j];" +
-                        "try{" +
-                        "if(x.scrollHeight>x.clientHeight+40){" +
-                        "var step=Math.max(400,Math.floor(x.clientHeight*0.85));" +
-                        "x.scrollTop=Math.min(x.scrollHeight,x.scrollTop+step);" +
-                        "}" +
-                        "}catch(e){}" +
-                        "}" +
-
-                        "return 'scrolled';" +
-                        "})();";
-
-        webView.evaluateJavascript(
-                script,
-                value -> {
-                    String result =
-                            decodeJavascriptString(
-                                    value
-                            );
-
-                    if ("clicked".equals(result)) {
-                        updateStatus(
-                                "Teste: COPIAR acionado em segundo plano"
-                        );
-
-                        captureAttempts = 0;
-
-                        handler.postDelayed(
-                                this::waitForCapturedText,
-                                350L
-                        );
-
-                        return;
-                    }
-
-                    if (copyAttempts < 70) {
-                        updateStatus(
-                                "Teste: descendo até o botão COPIAR"
-                        );
-
-                        handler.postDelayed(
-                                this::findAndClickCopy,
-                                420L
-                        );
-
-                    } else {
-                        extractDetailsFromDom();
-                    }
-                }
-        );
-    }
-
-    private void waitForCapturedText() {
-        if (finished) return;
-
-        captureAttempts++;
-
-        String value =
-                capturedCopyText == null
-                        ? ""
-                        : capturedCopyText.trim();
-
-        if (!value.isEmpty()) {
-            if (isValidGeneratedTest(value)) {
-                success(value);
-            } else {
-                extractDetailsFromDom();
+    private void capture() {
+        if (finished || webView == null) return;
+        updateStatus("Teste: aguardando o teste e o botão COPIAR");
+        PanelCapture.start(webView, handler, new PanelCapture.Callback() {
+            @Override
+            public void onCaptured(String text) {
+                success(text);
             }
 
-            return;
-        }
-
-        if (captureAttempts < 18) {
-            handler.postDelayed(
-                    this::waitForCapturedText,
-                    300L
-            );
-        } else {
-            extractDetailsFromDom();
-        }
-    }
-
-    private void extractDetailsFromDom() {
-        if (finished
-                || webView == null) {
-            return;
-        }
-
-        updateStatus(
-                "Teste: lendo Detalhes do Cliente"
-        );
-
-        String script =
-                "(function(){" +
-                        "var all=document.querySelectorAll('body *');" +
-                        "var best='';" +
-
-                        "for(var i=0;i<all.length;i++){" +
-                        "var text=(all[i].innerText||all[i].textContent||'').trim();" +
-                        "if(!text)continue;" +
-
-                        "var low=text.toLowerCase();" +
-
-                        "var hasM3u=" +
-                        "low.indexOf('m3u')!==-1" +
-                        "||low.indexOf('get.php')!==-1;" +
-
-                        "var hasUser=" +
-                        "low.indexOf('usuario')!==-1" +
-                        "||low.indexOf('usuário')!==-1" +
-                        "||low.indexOf('username=')!==-1;" +
-
-                        "var hasPass=" +
-                        "low.indexOf('senha')!==-1" +
-                        "||low.indexOf('password=')!==-1;" +
-
-                        "if(hasM3u&&hasUser&&hasPass){" +
-                        "if(!best||text.length<best.length){" +
-                        "best=text;" +
-                        "}" +
-                        "}" +
-                        "}" +
-
-                        "return best;" +
-                        "})();";
-
-        webView.evaluateJavascript(
-                script,
-                value -> {
-                    String text =
-                            decodeJavascriptString(
-                                    value
-                            ).trim();
-
-                    if (!text.isEmpty()
-                            && isValidGeneratedTest(text)) {
-
-                        success(text);
-
-                    } else {
-                        fail(
-                                "Não consegui capturar o conteúdo completo do teste."
-                        );
-                    }
-                }
-        );
+            @Override
+            public void onFailed(String diagnostic) {
+                if (finished) return;
+                EventLog.add(context, "FALHA", "MasterFlix", "Diagnóstico do painel", diagnostic);
+                fail("Não consegui capturar o conteúdo completo do teste.");
+            }
+        });
     }
 
     private boolean isValidGeneratedTest(
@@ -723,14 +460,13 @@ public class MasterflixBackgroundAutomation {
                         || normalized.contains("password=")
                         || normalized.contains("pass:");
 
-        boolean hasM3u =
-                normalized.contains("m3u")
-                        || normalized.contains("get.php");
+        boolean hasLogin =
+                hasUser || normalized.contains("username") || normalized.contains("login:");
 
-        return hasUrl
-                && hasUser
-                && hasPass
-                && hasM3u;
+        boolean hasSecret =
+                hasPass || normalized.contains("password");
+
+        return hasUrl && hasLogin && hasSecret;
     }
 
     private void success(
@@ -825,10 +561,6 @@ public class MasterflixBackgroundAutomation {
                 () -> {
                     try {
                         if (webView != null) {
-                            webView.removeJavascriptInterface(
-                                    "MasterRespondeBridge"
-                            );
-
                             webView.stopLoading();
                             webView.loadUrl(
                                     "about:blank"
@@ -900,23 +632,5 @@ public class MasterflixBackgroundAutomation {
                 .toLowerCase(
                         Locale.ROOT
                 );
-    }
-
-    public class Bridge {
-
-        @JavascriptInterface
-        public void copiedText(
-                String value
-        ) {
-            if (value == null) return;
-
-            String text =
-                    value.trim();
-
-            if (!text.isEmpty()) {
-                capturedCopyText =
-                        text;
-            }
-        }
     }
 }
