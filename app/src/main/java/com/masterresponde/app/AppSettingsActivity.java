@@ -11,6 +11,7 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
@@ -311,6 +312,91 @@ ScrollView scroll =
                 dashboard
         );
 
+
+        gap(
+                14
+        );
+
+        section(
+                "TESTE: BANNER POR GATILHO"
+        );
+
+        LinearLayout bannerTest =
+                card();
+
+        bannerTest.addView(
+                settingRow(
+                        "Ativar teste de banner",
+                        "TESTE: revendedor manda a palavra banner no WhatsApp Business "
+                                + "e recebe as imagens mais recentes geradas pelo MASTER BANNER. "
+                                + "Desligado, nada muda nas regras.",
+                        BannerTriggerTest.KEY_ENABLED,
+                        false
+                )
+        );
+
+        TextView bannerHelp = text(
+                "Pra testar: 1) no MASTER BANNER, escolha a pasta Pictures/Master Banner "
+                        + "e gere os banners; 2) permita o acesso às fotos abaixo; "
+                        + "3) ative a acessibilidade MASTER RESPONDE - Envio de banner (teste); "
+                        + "4) de outro número, mande banner pro teu WhatsApp Business.",
+                11,
+                secondaryTextColor(),
+                false
+        );
+        bannerHelp.setPadding(0, dp(8), 0, 0);
+        bannerTest.addView(bannerHelp);
+
+        Button photosButton = darkButton("PERMITIR ACESSO ÀS FOTOS");
+        photosButton.setOnClickListener(v -> requestBannerPhotoPermission());
+        bannerTest.addView(photosButton);
+
+        Button accessibilityButton = darkButton("ABRIR ACESSIBILIDADE");
+        accessibilityButton.setOnClickListener(v -> openAccessibilitySettings());
+        bannerTest.addView(accessibilityButton);
+
+        TextView phoneLabel = text(
+                "Número de teste (opcional, com DDD). Se preenchido, os banners vão pra ele. "
+                        + "Deixe vazio pra tentar identificar quem mandou o gatilho.",
+                11,
+                secondaryTextColor(),
+                false
+        );
+        phoneLabel.setPadding(0, dp(10), 0, dp(4));
+        bannerTest.addView(phoneLabel);
+
+        EditText phoneInput = new EditText(this);
+        phoneInput.setText(prefs.getString(BannerTriggerTest.KEY_PHONE_OVERRIDE, ""));
+        phoneInput.setHint("Ex.: 11 99999-9999");
+        phoneInput.setTextColor(primaryTextColor());
+        phoneInput.setHintTextColor(secondaryTextColor());
+        phoneInput.setInputType(android.text.InputType.TYPE_CLASS_PHONE);
+        bannerTest.addView(phoneInput);
+
+        Button savePhoneButton = darkButton("SALVAR NÚMERO DE TESTE");
+        savePhoneButton.setOnClickListener(v -> {
+            prefs.edit()
+                    .putString(BannerTriggerTest.KEY_PHONE_OVERRIDE,
+                            phoneInput.getText().toString().trim())
+                    .apply();
+            Toast.makeText(this, "Número de teste salvo.", Toast.LENGTH_SHORT).show();
+            buildScreen();
+        });
+        bannerTest.addView(savePhoneButton);
+
+        TextView bannerStatus = text(
+                bannerTestStatusText(),
+                11,
+                secondaryTextColor(),
+                false
+        );
+        bannerStatus.setPadding(0, dp(10), 0, 0);
+        bannerTest.addView(bannerStatus);
+
+        content.addView(
+                bannerTest
+        );
+
         gap(
                 14
         );
@@ -423,6 +509,75 @@ ScrollView scroll =
         content.addView(
                 about
         );
+    }
+
+
+    private void requestBannerPhotoPermission() {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                requestPermissions(
+                        new String[]{android.Manifest.permission.READ_MEDIA_IMAGES},
+                        7101
+                );
+            } else if (android.os.Build.VERSION.SDK_INT >= 23) {
+                requestPermissions(
+                        new String[]{android.Manifest.permission.READ_EXTERNAL_STORAGE},
+                        7101
+                );
+            } else {
+                Toast.makeText(this, "Permissão não necessária nesta versão.", Toast.LENGTH_SHORT).show();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void openAccessibilitySettings() {
+        try {
+            startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
+        } catch (Throwable ignored) {
+            Toast.makeText(this, "Não consegui abrir a acessibilidade.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private boolean isBannerAccessibilityEnabled() {
+        try {
+            String enabled = android.provider.Settings.Secure.getString(
+                    getContentResolver(),
+                    android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+            );
+            return enabled != null
+                    && enabled.contains(getPackageName() + "/"
+                    + BannerSendAccessibilityService.class.getName());
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private String bannerTestStatusText() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("Acesso às fotos: ")
+                .append(BannerTriggerTest.hasImagePermission(this) ? "permitido" : "NÃO permitido")
+                .append("\nAcessibilidade de envio: ")
+                .append(isBannerAccessibilityEnabled() ? "ativada" : "NÃO ativada");
+        if (BannerTriggerTest.hasImagePermission(this)) {
+            sb.append("\nBanners encontrados na galeria: ")
+                    .append(BannerTriggerTest.latestBannerImages(this).size());
+        }
+        String diag = prefs.getString(BannerTriggerTest.KEY_DIAGNOSTIC, "");
+        if (diag != null && !diag.isEmpty()) {
+            sb.append("\nÚltimo teste: ").append(diag);
+        }
+        return sb.toString();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // Atualiza status do teste (fotos/acessibilidade/diagnóstico)
+        // ao voltar das configurações do sistema.
+        if (content != null) {
+            buildScreen();
+        }
     }
 
     private void requestBackgroundExemption() {
