@@ -670,11 +670,11 @@ public class MainActivity extends Activity {
         period = Math.max(0, Math.min(2, prefs.getInt("dash_period", PERIOD_TODAY)));
 
         // ---- Hero no modelo da prévia ----
-        content.addView(buildHero(), lp(-1, dp(156), 0, 0, 0, dp(8)));
+        content.addView(buildHero(), lp(-1, dp(188), 0, 0, 0, dp(12)));
 
         // ---- Status do sistema (linhas da prévia) ----
         content.addView(sectionHeader("pulse", CYAN, "STATUS DO SISTEMA", ""),
-                lp(-1, -2, dp(2), 0, dp(2), dp(2)));
+                lp(-1, -2, dp(2), 0, dp(2), dp(6)));
         LinearLayout statusRow = new LinearLayout(this);
         statusRow.setOrientation(LinearLayout.VERTICAL);
         waChip = addStatusCard(statusRow, "whatsapp", GREEN, "WhatsApp Business", GREEN, this::openNotificationAccess);
@@ -684,38 +684,16 @@ public class MainActivity extends Activity {
                 () -> startActivity(new Intent(this, StvPlusActivity.class)));
         gerenciaChip = addLogoStatusCard(statusRow, R.drawable.logo_gerencia, Color.rgb(0, 170, 255), "GerenciaApp",
                 () -> startActivity(new Intent(this, GerenciaAppActivity.class)));
-        content.addView(statusRow, lp(-1, -2, 0, 0, 0, dp(8)));
-
-        // ---- Atalhos rápidos 3x2 (prévia) ----
-        content.addView(sectionHeader("rocket", CYAN, "ATALHOS RÁPIDOS", ""),
-                lp(-1, -2, dp(2), 0, dp(2), dp(4)));
-        LinearLayout quickRow = new LinearLayout(this);
-        quickRow.setOrientation(LinearLayout.HORIZONTAL);
-        addQuick(quickRow, "book", GREEN, "Regras",
-                () -> startActivity(new Intent(this, RulesActivity.class)));
-        addQuick(quickRow, "people", ORANGE, "Revendas",
-                () -> startActivity(new Intent(this, ResellersActivity.class)));
-        addQuick(quickRow, "msgtext", GREEN, "Mensagens",
-                () -> startActivity(new Intent(this, MessageSettingsActivity.class)));
-        content.addView(quickRow, lp(-1, dp(70), 0, 0, 0, dp(5)));
-        LinearLayout quickRow2 = new LinearLayout(this);
-        quickRow2.setOrientation(LinearLayout.HORIZONTAL);
-        addQuick(quickRow2, "people", GREEN, "Grupos",
-                () -> startActivity(new Intent(this, GroupsActivity.class)));
-        addLogoQuick(quickRow2, R.drawable.logo_gerencia, GREEN, "GerenciaApp",
-                () -> startActivity(new Intent(this, GerenciaAppActivity.class)));
-        addQuick(quickRow2, "bars", ORANGE, "Relatórios",
-                () -> startActivity(new Intent(this, AttendanceReportsActivity.class)));
-        content.addView(quickRow2, lp(-1, dp(70), 0, 0, 0, dp(10)));
+        content.addView(statusRow, lp(-1, -2, 0, 0, 0, dp(14)));
 
         // ---- Automação (BOT + 2º plano, preservados) ----
         content.addView(sectionHeader("robot", CYAN, "AUTOMAÇÃO", ""),
-                lp(-1, -2, dp(2), 0, dp(2), dp(4)));
+                lp(-1, -2, dp(2), 0, dp(2), dp(6)));
         LinearLayout autoRow = new LinearLayout(this);
         autoRow.setOrientation(LinearLayout.VERTICAL);
         botChip = addStatusCard(autoRow, "robot", CYAN, "BOT", GREEN, null);
         engineChip = addStatusCard(autoRow, "layers", YELLOW, "2º Plano", GREEN, this::openNotificationAccess);
-        content.addView(autoRow, lp(-1, -2, 0, 0, 0, dp(12)));
+        content.addView(autoRow, lp(-1, -2, 0, 0, 0, dp(14)));
 
         // ---- Atividade + desempenho ----
         LinearLayout activityRow = new LinearLayout(this);
@@ -999,7 +977,7 @@ public class MainActivity extends Activity {
 
     /** Linha de status no modelo da prévia: ícone circular, nome e pílula de estado. */
     private Chip addStatusCard(LinearLayout parent, String iconName, int iconColor, String name, int border, Runnable click) {
-        return addStatusCardCore(parent, NeonUi.iconTile(this, iconName, iconColor), 40, name, click);
+        return addStatusCardCore(parent, NeonUi.iconTile(this, iconName, iconColor), 48, name, click);
     }
 
     /** Linha de status com a logo real da marca (MasterFlix, STV+, GerenciaApp). */
@@ -1009,7 +987,7 @@ public class MainActivity extends Activity {
                 Color.argb(190, Color.red(accent), Color.green(accent), Color.blue(accent)), 12, 1));
         ImageView logo = logoImage(logoRes);
         tile.addView(logo, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
-        return addStatusCardCore(parent, tile, 68, name, click);
+        return addStatusCardCore(parent, tile, 86, name, click);
     }
 
     /** Logo da marca sem fundo, ajustada dentro da caixa sem cortar. */
@@ -1026,20 +1004,20 @@ public class MainActivity extends Activity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(dp(10), dp(5), dp(8), dp(5));
+        card.setPadding(dp(12), dp(7), dp(10), dp(7));
         card.setBackground(NeonUi.glass(this, 20, NeonUi.NEON_DEEP, NeonUi.NEON));
         glow(card, GREEN);
 
-        card.addView(tile, new LinearLayout.LayoutParams(dp(tileWidthDp), dp(40)));
+        card.addView(tile, new LinearLayout.LayoutParams(dp(tileWidthDp), dp(50)));
 
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(dp(10), 0, dp(6), 0);
-        TextView label = text(name, 15f, Color.WHITE, true);
+        TextView label = text(name, 16f, Color.WHITE, true);
         label.setMaxLines(1);
         autoFit(label, 11, 16);
         col.addView(label, new LinearLayout.LayoutParams(-1, -2));
-        TextView sub = text("● ...", 11f, Color.rgb(170, 200, 180), false);
+        TextView sub = text("● ...", 12f, Color.rgb(170, 200, 180), false);
         sub.setMaxLines(1);
         autoFit(sub, 8, 12);
         col.addView(sub, new LinearLayout.LayoutParams(-1, -2));
@@ -1069,8 +1047,8 @@ public class MainActivity extends Activity {
             card.setOnClickListener(v -> click.run());
         }
 
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(52));
-        lp.setMargins(0, dp(3), 0, dp(3));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(66));
+        lp.setMargins(0, dp(4), 0, dp(4));
         parent.addView(card, lp);
         return new Chip(state, sub, dot, pill);
     }
@@ -1100,50 +1078,6 @@ public class MainActivity extends Activity {
         lp.setMargins(dp(2), 0, dp(2), 0);
         parent.addView(box, lp);
         return v;
-    }
-
-    private void addQuick(LinearLayout parent, String iconName, int accent, String label, Runnable action) {
-        LinearLayout tile = new LinearLayout(this);
-        tile.setOrientation(LinearLayout.VERTICAL);
-        tile.setGravity(Gravity.CENTER);
-        tile.setPadding(dp(2), dp(6), dp(2), dp(6));
-        tile.setBackground(NeonUi.glass(this, 20, NeonUi.NEON_DEEP, NeonUi.NEON));
-        glow(tile, GREEN);
-        tile.addView(NeonUi.iconTile(this, iconName, accent),
-                new LinearLayout.LayoutParams(dp(34), dp(34)));
-        TextView caption = text(label, 11.5f, Color.WHITE, true);
-        caption.setGravity(Gravity.CENTER);
-        caption.setMaxLines(1);
-        autoFit(caption, 8, 12);
-        tile.addView(caption, lp(-1, -2, 0, dp(4), 0, 0));
-        tile.setClickable(true);
-        tile.setFocusable(true);
-        tile.setOnClickListener(v -> action.run());
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f);
-        lp.setMargins(dp(3), 0, dp(3), 0);
-        parent.addView(tile, lp);
-    }
-
-    /** Atalho rápido com a logo real da marca no lugar do ícone genérico. */
-    private void addLogoQuick(LinearLayout parent, int logoRes, int accent, String label, Runnable action) {
-        LinearLayout tile = new LinearLayout(this);
-        tile.setOrientation(LinearLayout.VERTICAL);
-        tile.setGravity(Gravity.CENTER);
-        tile.setPadding(dp(2), dp(5), dp(2), dp(5));
-        tile.setBackground(NeonUi.glass(this, 20, NeonUi.NEON_DEEP, NeonUi.NEON));
-        glow(tile, GREEN);
-        tile.addView(logoImage(logoRes), new LinearLayout.LayoutParams(dp(72), dp(34)));
-        TextView caption = text(label, 11.5f, Color.WHITE, true);
-        caption.setGravity(Gravity.CENTER);
-        caption.setMaxLines(1);
-        autoFit(caption, 8, 12);
-        tile.addView(caption, lp(-1, -2, 0, dp(3), 0, 0));
-        tile.setClickable(true);
-        tile.setFocusable(true);
-        tile.setOnClickListener(v -> action.run());
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f);
-        lp.setMargins(dp(3), 0, dp(3), 0);
-        parent.addView(tile, lp);
     }
 
     private TextView addSummaryRow(LinearLayout parent, String iconName, int iconColor, String label) {
