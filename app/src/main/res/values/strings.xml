@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">MASTER RESPONDE</string>
+    <string name="banner_accessibility_description">Teste: quando um revendedor manda a palavra banner, abre o WhatsApp com os banners gerados pelo MASTER BANNER e toca em enviar. Fora desse momento, não faz nada.</string>
 </resources>
