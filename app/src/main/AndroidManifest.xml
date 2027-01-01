@@ -3,9 +3,16 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+    <!-- TESTE banner por gatilho: ler imagens geradas pelo master-banner
+         na galeria e acordar a tela pra abrir o WhatsApp. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
 
     <queries>
         <package android:name="com.whatsapp.w4b"/>
+        <package android:name="com.whatsapp"/>
     </queries>
 
     <application
@@ -137,6 +144,21 @@
         <receiver
             android:name=".FollowUpReminder"
             android:exported="false"/>
+
+        <!-- TESTE banner por gatilho: toca em "enviar" na tela de
+             confirmação do WhatsApp, só na janela armada pelo teste. -->
+        <service
+            android:name=".BannerSendAccessibilityService"
+            android:label="MASTER RESPONDE - Envio de banner (teste)"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/banner_accessibility_service"/>
+        </service>
 
         <service
             android:name=".NotificationAccessService"
