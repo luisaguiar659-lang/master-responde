@@ -325,6 +325,7 @@ public class NotificationAccessService extends NotificationListenerService {
                         notificationKey,
                         message.text,
                         message.eventId,
+                        message.senderRaw,
                         prefs
                 );
             }
@@ -349,6 +350,7 @@ public class NotificationAccessService extends NotificationListenerService {
                 notificationKey,
                 incoming,
                 "fallback|" + sbn.getPostTime(),
+                null,
                 prefs
         );
     }
@@ -433,7 +435,8 @@ public class NotificationAccessService extends NotificationListenerService {
                     new PrivateMessage(
                             text,
                             eventId,
-                            senderKey
+                            senderKey,
+                            extractMessageSenderRaw(bundle)
                     )
             );
         }
@@ -445,11 +448,15 @@ public class NotificationAccessService extends NotificationListenerService {
         final String text;
         final String eventId;
         final String senderKey;
+        // Remetente bruto (chave/nome do Person) só pro teste de banner
+        // tentar identificar o número; vazio = mensagem própria.
+        final String senderRaw;
 
         PrivateMessage(
                 String text,
                 String eventId,
-                String senderKey
+                String senderKey,
+                String senderRaw
         ) {
             this.text =
                     text;
@@ -461,7 +468,36 @@ public class NotificationAccessService extends NotificationListenerService {
                     senderKey == null
                             ? ""
                             : senderKey;
+
+            this.senderRaw =
+                    senderRaw == null
+                            ? ""
+                            : senderRaw;
         }
+    }
+
+    private String extractMessageSenderRaw(Bundle bundle) {
+        if (bundle == null) return "";
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            try {
+                Parcelable senderPerson = bundle.getParcelable("sender_person");
+                android.app.Person person =
+                        senderPerson instanceof android.app.Person
+                                ? (android.app.Person) senderPerson
+                                : null;
+                if (person != null && person.getKey() != null
+                        && !person.getKey().trim().isEmpty()) {
+                    return person.getKey().trim();
+                }
+                if (person != null && person.getName() != null
+                        && person.getName().length() > 0) {
+                    return person.getName().toString();
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        CharSequence sender = bundle.getCharSequence("sender");
+        return sender == null ? "" : sender.toString();
     }
 
     private void handleGroupNotification(
@@ -1505,6 +1541,7 @@ public class NotificationAccessService extends NotificationListenerService {
             String notificationKey,
             String incoming,
             String eventId,
+            String senderRaw,
             SharedPreferences prefs
     ) {
         // O WhatsApp Business pode republicar, em EXTRA_MESSAGES, a resposta
@@ -1546,6 +1583,28 @@ public class NotificationAccessService extends NotificationListenerService {
                 "Nova mensagem privada identificada",
                 "RECEBIDA"
         );
+
+        // TESTE banner por gatilho (desligado por padrão): com o
+        // interruptor ligado, a palavra exata "banner" de um contato é
+        // atendida pelo teste antes das regras. Desligado, nada muda e
+        // uma eventual regra "banner" do usuário volta a valer.
+        // senderRaw vazio = mensagem própria (eco), nunca dispara.
+        boolean ownMessage = senderRaw != null && senderRaw.isEmpty();
+        if (!ownMessage
+                && BannerTriggerTest.isEnabled(prefs)
+                && BannerTriggerTest.matchesTrigger(incoming)) {
+            String testReply = BannerTriggerTest.handle(
+                    this,
+                    notification,
+                    senderRaw,
+                    privateContactKey(notification),
+                    prefs
+            );
+            if (testReply != null) {
+                WhatsAppReply.send(this, notification, testReply);
+            }
+            return;
+        }
 
         if (MessageSettings.matchesAnyTrigger(
                 prefs,
