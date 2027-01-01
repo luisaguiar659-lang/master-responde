@@ -75,6 +75,7 @@ public class MainActivity extends Activity {
     private Chip waChip;
     private Chip masterflixChip;
     private Chip stvChip;
+    private Chip gerenciaChip;
     private Chip engineChip;
 
     private NeonToggleView botToggle;
@@ -402,9 +403,9 @@ public class MainActivity extends Activity {
         LinearLayout shortcutsBox = drawerBox("rocket", ORANGE, "ATALHOS RÁPIDOS", CYAN);
         LinearLayout shortcuts = new LinearLayout(this);
         shortcuts.setOrientation(LinearLayout.HORIZONTAL);
-        drawerShortcut(shortcuts, "play", PURPLE, "STV+", true, () ->
+        drawerLogoShortcut(shortcuts, R.drawable.logo_stv, PURPLE, "STV+", () ->
                 launchFromMenu(new Intent(this, StvPlusActivity.class)));
-        drawerShortcut(shortcuts, "play", ORANGE, "GERAR\nTESTE", false, () ->
+        drawerLogoShortcut(shortcuts, R.drawable.logo_masterflix, ORANGE, "GERAR\nTESTE", () ->
                 confirmGenerateTest("MasterFlix", MasterflixActivity.class, true));
         drawerShortcut(shortcuts, "person_add", GREEN, "NOVA\nREVENDA", false, () ->
                 launchFromMenu(new Intent(this, ResellersActivity.class)));
@@ -417,7 +418,7 @@ public class MainActivity extends Activity {
         drawerLink(modules, "Mensagens e Tempos", "msgtext", CYAN, () -> launchFromMenu(new Intent(this, MessageSettingsActivity.class)));
         drawerLink(modules, "Grupos", "people", CYAN, () -> launchFromMenu(new Intent(this, GroupsActivity.class)));
         drawerLink(modules, "Categorias", "layers", CYAN, () -> launchFromMenu(new Intent(this, CategoriesActivity.class)));
-        drawerLink(modules, "Painel GerenciaApp", "play", ORANGE, () -> launchFromMenu(new Intent(this, GerenciaAppActivity.class)));
+        drawerLogoLink(modules, "Painel GerenciaApp", R.drawable.logo_gerencia_robot, () -> launchFromMenu(new Intent(this, GerenciaAppActivity.class)));
 
         // Controle e diagnóstico
         LinearLayout control = drawerBox("gear", ORANGE, "CONTROLE E DIAGNÓSTICO", ORANGE);
@@ -521,6 +522,61 @@ public class MainActivity extends Activity {
         parent.addView(tile, lp);
     }
 
+    /** Atalho do menu lateral com a logo real da marca (STV+, MasterFlix). */
+    private void drawerLogoShortcut(LinearLayout parent, int logoRes, int accent, String label, Runnable action) {
+        LinearLayout tile = new LinearLayout(this);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setGravity(Gravity.CENTER);
+        tile.setPadding(dp(3), dp(6), dp(3), dp(6));
+        tile.setBackground(gradientBorder(
+                new int[]{accent, accent},
+                GradientDrawable.Orientation.TL_BR,
+                radii(16, 16, 16, 16), tint(accent, 0.18f), Color.BLACK, 2));
+        glow(tile, accent);
+        tile.addView(logoImage(logoRes), new LinearLayout.LayoutParams(dp(80), dp(36)));
+        TextView caption = text(label, 11, Color.WHITE, true);
+        caption.setGravity(Gravity.CENTER);
+        caption.setPadding(0, dp(4), 0, 0);
+        tile.addView(caption);
+        tile.setOnClickListener(v -> {
+            closeMenu();
+            action.run();
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f);
+        lp.setMargins(dp(3), 0, dp(3), 0);
+        parent.addView(tile, lp);
+    }
+
+    /** Item do menu lateral com a logo/mascote da marca (GerenciaApp). */
+    private void drawerLogoLink(LinearLayout parent, String label, int logoRes, Runnable action) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(12), 0, dp(10), 0);
+        row.setBackground(gradientBorder(
+                new int[]{Color.rgb(0, 223, 85), Color.rgb(0, 180, 55)},
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                radii(13, 13, 13, 13), Color.rgb(2, 14, 7), Color.BLACK, 1));
+        row.addView(logoImage(logoRes), new LinearLayout.LayoutParams(dp(26), dp(40)));
+        TextView title = text(label, 14, Color.WHITE, true);
+        title.setPadding(dp(10), 0, 0, 0);
+        title.setMaxLines(1);
+        title.setEllipsize(TextUtils.TruncateAt.END);
+        row.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
+        row.addView(icon("chevron", Color.WHITE), new LinearLayout.LayoutParams(dp(18), dp(18)));
+        row.setClickable(true);
+        row.setFocusable(true);
+        row.setOnClickListener(v -> {
+            closeMenu();
+            if (action != null) {
+                action.run();
+            }
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(44));
+        lp.setMargins(0, dp(2), 0, dp(4));
+        parent.addView(row, lp);
+    }
+
     private void drawerLink(LinearLayout parent, String label, String iconName, int iconColor, Runnable action) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -614,50 +670,30 @@ public class MainActivity extends Activity {
         period = Math.max(0, Math.min(2, prefs.getInt("dash_period", PERIOD_TODAY)));
 
         // ---- Hero no modelo da prévia ----
-        content.addView(buildHero(), lp(-1, dp(168), 0, 0, 0, dp(8)));
+        content.addView(buildHero(), lp(-1, dp(188), 0, 0, 0, dp(12)));
 
         // ---- Status do sistema (linhas da prévia) ----
         content.addView(sectionHeader("pulse", CYAN, "STATUS DO SISTEMA", ""),
-                lp(-1, -2, dp(2), 0, dp(2), dp(2)));
+                lp(-1, -2, dp(2), 0, dp(2), dp(6)));
         LinearLayout statusRow = new LinearLayout(this);
         statusRow.setOrientation(LinearLayout.VERTICAL);
         waChip = addStatusCard(statusRow, "whatsapp", GREEN, "WhatsApp Business", GREEN, this::openNotificationAccess);
-        masterflixChip = addStatusCard(statusRow, "play", ORANGE, "MasterFlix", GREEN,
+        masterflixChip = addLogoStatusCard(statusRow, R.drawable.logo_masterflix, ORANGE, "MasterFlix",
                 () -> startActivity(new Intent(this, MasterflixActivity.class)));
-        stvChip = addStatusCard(statusRow, "stv", GREEN, "STV+", GREEN,
+        stvChip = addLogoStatusCard(statusRow, R.drawable.logo_stv, GREEN, "STV+",
                 () -> startActivity(new Intent(this, StvPlusActivity.class)));
-        content.addView(statusRow, lp(-1, -2, 0, 0, 0, dp(8)));
-
-        // ---- Atalhos rápidos 3x2 (prévia) ----
-        content.addView(sectionHeader("rocket", CYAN, "ATALHOS RÁPIDOS", ""),
-                lp(-1, -2, dp(2), 0, dp(2), dp(4)));
-        LinearLayout quickRow = new LinearLayout(this);
-        quickRow.setOrientation(LinearLayout.HORIZONTAL);
-        addQuick(quickRow, "book", GREEN, "Regras",
-                () -> startActivity(new Intent(this, RulesActivity.class)));
-        addQuick(quickRow, "people", ORANGE, "Revendas",
-                () -> startActivity(new Intent(this, ResellersActivity.class)));
-        addQuick(quickRow, "msgtext", GREEN, "Mensagens",
-                () -> startActivity(new Intent(this, MessageSettingsActivity.class)));
-        content.addView(quickRow, lp(-1, dp(76), 0, 0, 0, dp(5)));
-        LinearLayout quickRow2 = new LinearLayout(this);
-        quickRow2.setOrientation(LinearLayout.HORIZONTAL);
-        addQuick(quickRow2, "people", GREEN, "Grupos",
-                () -> startActivity(new Intent(this, GroupsActivity.class)));
-        addQuick(quickRow2, "gear", GREEN, "GerenciaApp",
+        gerenciaChip = addLogoStatusCard(statusRow, R.drawable.logo_gerencia, Color.rgb(0, 170, 255), "GerenciaApp",
                 () -> startActivity(new Intent(this, GerenciaAppActivity.class)));
-        addQuick(quickRow2, "bars", ORANGE, "Relatórios",
-                () -> startActivity(new Intent(this, AttendanceReportsActivity.class)));
-        content.addView(quickRow2, lp(-1, dp(76), 0, 0, 0, dp(10)));
+        content.addView(statusRow, lp(-1, -2, 0, 0, 0, dp(14)));
 
         // ---- Automação (BOT + 2º plano, preservados) ----
         content.addView(sectionHeader("robot", CYAN, "AUTOMAÇÃO", ""),
-                lp(-1, -2, dp(2), 0, dp(2), dp(4)));
+                lp(-1, -2, dp(2), 0, dp(2), dp(6)));
         LinearLayout autoRow = new LinearLayout(this);
         autoRow.setOrientation(LinearLayout.VERTICAL);
         botChip = addStatusCard(autoRow, "robot", CYAN, "BOT", GREEN, null);
         engineChip = addStatusCard(autoRow, "layers", YELLOW, "2º Plano", GREEN, this::openNotificationAccess);
-        content.addView(autoRow, lp(-1, -2, 0, 0, 0, dp(12)));
+        content.addView(autoRow, lp(-1, -2, 0, 0, 0, dp(14)));
 
         // ---- Atividade + desempenho ----
         LinearLayout activityRow = new LinearLayout(this);
@@ -941,37 +977,47 @@ public class MainActivity extends Activity {
 
     /** Linha de status no modelo da prévia: ícone circular, nome e pílula de estado. */
     private Chip addStatusCard(LinearLayout parent, String iconName, int iconColor, String name, int border, Runnable click) {
+        return addStatusCardCore(parent, NeonUi.iconTile(this, iconName, iconColor), 48, name, click);
+    }
+
+    /** Linha de status com a logo real da marca (MasterFlix, STV+, GerenciaApp). */
+    private Chip addLogoStatusCard(LinearLayout parent, int logoRes, int accent, String name, Runnable click) {
+        FrameLayout tile = new FrameLayout(this);
+        tile.setBackground(roundedBackground(Color.rgb(2, 14, 7),
+                Color.argb(190, Color.red(accent), Color.green(accent), Color.blue(accent)), 12, 1));
+        ImageView logo = logoImage(logoRes);
+        tile.addView(logo, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
+        return addStatusCardCore(parent, tile, 86, name, click);
+    }
+
+    /** Logo da marca sem fundo, ajustada dentro da caixa sem cortar. */
+    private ImageView logoImage(int logoRes) {
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(logoRes);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        logo.setPadding(dp(3), dp(3), dp(3), dp(3));
+        logo.setAdjustViewBounds(true);
+        return logo;
+    }
+
+    private Chip addStatusCardCore(LinearLayout parent, View tile, int tileWidthDp, String name, Runnable click) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(dp(10), dp(6), dp(8), dp(6));
+        card.setPadding(dp(12), dp(7), dp(10), dp(7));
         card.setBackground(NeonUi.glass(this, 20, NeonUi.NEON_DEEP, NeonUi.NEON));
         glow(card, GREEN);
 
-        if ("stv".equals(iconName)) {
-            FrameLayout tile = new FrameLayout(this);
-            tile.setBackground(NeonUi.circle(this, Color.BLACK, GREEN));
-            SpannableString stv = new SpannableString("STV+");
-            stv.setSpan(new ForegroundColorSpan(NeonUi.GOLD), 3, 4, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            TextView logo = text("", 15, Color.WHITE, true);
-            logo.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL));
-            logo.setText(stv);
-            logo.setGravity(Gravity.CENTER);
-            tile.addView(logo, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
-            card.addView(tile, new LinearLayout.LayoutParams(dp(44), dp(44)));
-        } else {
-            card.addView(NeonUi.iconTile(this, iconName, iconColor),
-                    new LinearLayout.LayoutParams(dp(44), dp(44)));
-        }
+        card.addView(tile, new LinearLayout.LayoutParams(dp(tileWidthDp), dp(50)));
 
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(dp(10), 0, dp(6), 0);
-        TextView label = text(name, 15f, Color.WHITE, true);
+        TextView label = text(name, 16f, Color.WHITE, true);
         label.setMaxLines(1);
         autoFit(label, 11, 16);
         col.addView(label, new LinearLayout.LayoutParams(-1, -2));
-        TextView sub = text("● ...", 11f, Color.rgb(170, 200, 180), false);
+        TextView sub = text("● ...", 12f, Color.rgb(170, 200, 180), false);
         sub.setMaxLines(1);
         autoFit(sub, 8, 12);
         col.addView(sub, new LinearLayout.LayoutParams(-1, -2));
@@ -1001,8 +1047,8 @@ public class MainActivity extends Activity {
             card.setOnClickListener(v -> click.run());
         }
 
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(58));
-        lp.setMargins(0, dp(3), 0, dp(3));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(66));
+        lp.setMargins(0, dp(4), 0, dp(4));
         parent.addView(card, lp);
         return new Chip(state, sub, dot, pill);
     }
@@ -1032,28 +1078,6 @@ public class MainActivity extends Activity {
         lp.setMargins(dp(2), 0, dp(2), 0);
         parent.addView(box, lp);
         return v;
-    }
-
-    private void addQuick(LinearLayout parent, String iconName, int accent, String label, Runnable action) {
-        LinearLayout tile = new LinearLayout(this);
-        tile.setOrientation(LinearLayout.VERTICAL);
-        tile.setGravity(Gravity.CENTER);
-        tile.setPadding(dp(2), dp(6), dp(2), dp(6));
-        tile.setBackground(NeonUi.glass(this, 20, NeonUi.NEON_DEEP, NeonUi.NEON));
-        glow(tile, GREEN);
-        tile.addView(NeonUi.iconTile(this, iconName, accent),
-                new LinearLayout.LayoutParams(dp(38), dp(38)));
-        TextView caption = text(label, 11.5f, Color.WHITE, true);
-        caption.setGravity(Gravity.CENTER);
-        caption.setMaxLines(1);
-        autoFit(caption, 8, 12);
-        tile.addView(caption, lp(-1, -2, 0, dp(4), 0, 0));
-        tile.setClickable(true);
-        tile.setFocusable(true);
-        tile.setOnClickListener(v -> action.run());
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f);
-        lp.setMargins(dp(3), 0, dp(3), 0);
-        parent.addView(tile, lp);
     }
 
     private TextView addSummaryRow(LinearLayout parent, String iconName, int iconColor, String label) {
@@ -1191,6 +1215,16 @@ public class MainActivity extends Activity {
                 engineChip.set("Ativo", "● Em segundo plano", GREEN);
             } else {
                 engineChip.set("Offline", "● Reconectando", ORANGE);
+            }
+        }
+
+        if (gerenciaChip != null) {
+            boolean saved = getSharedPreferences("master_responde_gerencia", MODE_PRIVATE)
+                    .getBoolean("credentials_saved", false);
+            if (saved) {
+                gerenciaChip.set("Salvo", "● Login salvo", ORANGE);
+            } else {
+                gerenciaChip.set("Painel", "● Toque para abrir", CYAN);
             }
         }
 

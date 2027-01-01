@@ -13,6 +13,8 @@ import android.os.Looper;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -266,17 +268,17 @@ public class WhatsAppReply {
                         ConversationStore.recordOutgoing(context, notification, message);
                         recordDiagnostic(context, "ENVIO ACEITO pelo Android: PendingIntent executado");
                     } catch (PendingIntent.CanceledException e) {
-                        forgetSent(context, notification);
+                        forgetSent(context, notification, message);
                         recordDiagnostic(context, "FALHA NO ENVIO: PendingIntent cancelado antes da execução");
                         return false;
                     } catch (SecurityException e) {
-                        forgetSent(context, notification);
+                        forgetSent(context, notification, message);
                         recordDiagnostic(context, "FALHA NO ENVIO: bloqueio de segurança ao executar PendingIntent");
                         return false;
                     }
                     return true;
                 } catch (Exception e) {
-                    forgetSent(context, notification);
+                    forgetSent(context, notification, message);
                     recordDiagnostic(context, "FALHA NO ENVIO: exceção " + e.getClass().getSimpleName());
                     return false;
                 }
@@ -288,6 +290,18 @@ public class WhatsAppReply {
                 : "FALHA NO ENVIO: RemoteInput de texto livre desapareceu antes do envio");
         return false;
     }
+
+    // Anti-eco: guardamos os hashes das ÚLTIMAS mensagens enviadas por
+    // conversa (não só a última). No fluxo do teste o bot envia mais de
+    // uma mensagem seguida ("aguarde" + teste); com um único hash, o
+    // segundo envio apagava o registro do primeiro e o eco da mensagem
+    // anterior voltava como entrada, podendo casar com regras (ex.: uma
+    // regra de menu com gatilho "5" casando com dígitos do teste).
+    private static final int ECHO_PREFIX_CHARS = 40;
+    private static final int ECHO_LONG_MESSAGE_CHARS = 80;
+    private static final int MAX_ECHO_ENTRIES = 12;
+    private static final int MAX_GLOBAL_ECHO_ENTRIES = 20;
+    private static final String KEY_GLOBAL_ECHO_HASHES = "sent_echo_global_hashes";
 
     public static boolean hasRecentOutgoing(
             Context context,
@@ -305,20 +319,22 @@ public class WhatsAppReply {
                                 Context.MODE_PRIVATE
                         );
 
-        String key =
-                sentEchoKey(
-                        notification
-                );
+        long window = AutomationTiming.getMilliseconds(
+                prefs, AutomationTiming.KEY_ECHO_WINDOW_MS,
+                AutomationTiming.DEFAULT_ECHO_WINDOW_MS);
+        long now = System.currentTimeMillis();
 
-        long sentAt =
-                prefs.getLong(
-                        key + "_at",
-                        0L
-                );
-
-        return sentAt > 0L
-                && System.currentTimeMillis() - sentAt
-                <= AutomationTiming.getMilliseconds(prefs, AutomationTiming.KEY_ECHO_WINDOW_MS, AutomationTiming.DEFAULT_ECHO_WINDOW_MS);
+        String key = sentEchoKey(notification);
+        long sentAt = prefs.getLong(key + "_at", 0L);
+        if (sentAt > 0L && now - sentAt <= window) {
+            return true;
+        }
+        for (String entry : echoEntries(prefs, key + "_hashes")) {
+            if (now - entryTimestamp(entry) <= window) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static boolean isRecentlySent(
@@ -340,35 +356,135 @@ public class WhatsAppReply {
                                 Context.MODE_PRIVATE
                         );
 
-        String key =
-                sentEchoKey(
-                        notification
-                );
+        long window = AutomationTiming.getMilliseconds(
+                prefs, AutomationTiming.KEY_ECHO_WINDOW_MS,
+                AutomationTiming.DEFAULT_ECHO_WINDOW_MS);
+        long now = System.currentTimeMillis();
 
-        long sentAt =
-                prefs.getLong(
-                        key + "_at",
-                        0L
-                );
-
-        if (sentAt <= 0L
-                || System.currentTimeMillis() - sentAt
-                > AutomationTiming.getMilliseconds(prefs, AutomationTiming.KEY_ECHO_WINDOW_MS, AutomationTiming.DEFAULT_ECHO_WINDOW_MS)) {
+        // A notificação pode resumir a saída própria com prefixo
+        // ("Você: ...") ou truncar mensagens longas (teste com links).
+        String normalized = normalizeMessage(message);
+        if (normalized.startsWith("voce: ")) {
+            normalized = normalized.substring("voce: ".length()).trim();
+        } else if (normalized.startsWith("you: ")) {
+            normalized = normalized.substring("you: ".length()).trim();
+        }
+        if (normalized.isEmpty()) {
             return false;
         }
+        String incomingHash = hashMessage(normalized);
+        String incomingPrefixHash = normalized.length() >= ECHO_PREFIX_CHARS
+                ? hashMessage(normalized.substring(0, ECHO_PREFIX_CHARS))
+                : "";
 
-        String expected =
-                prefs.getString(
-                        key + "_hash",
-                        ""
-                );
+        String key = sentEchoKey(notification);
 
-        return !expected.isEmpty()
-                && expected.equals(
-                hashMessage(
-                        message
-                )
-        );
+        // Registro antigo (uma única mensagem) de versões anteriores.
+        long sentAt = prefs.getLong(key + "_at", 0L);
+        String expected = prefs.getString(key + "_hash", "");
+        if (sentAt > 0L && now - sentAt <= window
+                && !expected.isEmpty() && expected.equals(incomingHash)) {
+            return true;
+        }
+
+        if (matchesEchoEntry(echoEntries(prefs, key + "_hashes"),
+                now, window, normalized, incomingHash, incomingPrefixHash)) {
+            return true;
+        }
+
+        // Mensagens longas e únicas (ex.: teste com links) também são
+        // reconhecidas mesmo se a chave da conversa mudar entre a
+        // notificação original e o eco. Só vale para textos longos,
+        // para não bloquear um cliente que repita uma resposta curta.
+        return normalized.length() >= ECHO_PREFIX_CHARS
+                && matchesEchoEntry(echoEntries(prefs, KEY_GLOBAL_ECHO_HASHES),
+                now, window, normalized, incomingHash, incomingPrefixHash);
+    }
+
+    private static boolean matchesEchoEntry(
+            List<String> entries,
+            long now,
+            long window,
+            String normalized,
+            String incomingHash,
+            String incomingPrefixHash
+    ) {
+        for (String entry : entries) {
+            String[] parts = entry.split(":");
+            if (parts.length < 4) continue;
+            long sentAt = entryTimestamp(entry);
+            if (sentAt <= 0L || now - sentAt > window) continue;
+            if (parts[0].equals(incomingHash)) {
+                return true;
+            }
+            // Eco truncado pela notificação: o começo coincide com o
+            // começo da mensagem enviada e o texto recebido é mais curto.
+            int sentLength;
+            try {
+                sentLength = Integer.parseInt(parts[2]);
+            } catch (NumberFormatException e) {
+                continue;
+            }
+            if (!incomingPrefixHash.isEmpty()
+                    && parts[1].equals(incomingPrefixHash)
+                    && sentLength > normalized.length()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static List<String> echoEntries(SharedPreferences prefs, String key) {
+        List<String> out = new ArrayList<>();
+        String raw = prefs.getString(key, "");
+        if (raw == null || raw.isEmpty()) {
+            return out;
+        }
+        for (String entry : raw.split(";")) {
+            if (!entry.trim().isEmpty()) {
+                out.add(entry.trim());
+            }
+        }
+        return out;
+    }
+
+    private static long entryTimestamp(String entry) {
+        String[] parts = entry.split(":");
+        if (parts.length < 4) return 0L;
+        try {
+            return Long.parseLong(parts[3]);
+        } catch (NumberFormatException e) {
+            return 0L;
+        }
+    }
+
+    private static String addEchoEntry(
+            SharedPreferences prefs,
+            String key,
+            String entry,
+            String entryHash,
+            int maxEntries,
+            long now
+    ) {
+        List<String> entries = new ArrayList<>();
+        for (String existing : echoEntries(prefs, key)) {
+            long sentAt = entryTimestamp(existing);
+            // Descarta ecos velhos (janela máxima configurável: 10 min)
+            // e duplicados da mesma mensagem.
+            if (sentAt <= 0L || now - sentAt > 600000L) continue;
+            if (existing.startsWith(entryHash + ":")) continue;
+            entries.add(existing);
+        }
+        entries.add(entry);
+        while (entries.size() > maxEntries) {
+            entries.remove(0);
+        }
+        StringBuilder out = new StringBuilder();
+        for (String item : entries) {
+            if (out.length() > 0) out.append(';');
+            out.append(item);
+        }
+        return out.toString();
     }
 
     private static void rememberSent(
@@ -383,57 +499,89 @@ public class WhatsAppReply {
             return;
         }
 
-        String key =
-                sentEchoKey(
-                        notification
-                );
+        String key = sentEchoKey(notification);
+        String normalized = normalizeMessage(message);
+        String hash = hashMessage(normalized);
+        String prefixHash = normalized.length() >= ECHO_PREFIX_CHARS
+                ? hashMessage(normalized.substring(0, ECHO_PREFIX_CHARS))
+                : hash;
+        long now = System.currentTimeMillis();
+        String entry = hash + ":" + prefixHash + ":"
+                + normalized.length() + ":" + now;
 
-        context.getApplicationContext()
+        SharedPreferences prefs = context.getApplicationContext()
                 .getSharedPreferences(
                         "master_responde",
                         Context.MODE_PRIVATE
-                )
-                .edit()
-                .putString(
-                        key + "_hash",
-                        hashMessage(
-                                message
-                        )
-                )
-                .putLong(
-                        key + "_at",
-                        System.currentTimeMillis()
-                )
-                .apply();
+                );
+
+        synchronized (LOCK) {
+            SharedPreferences.Editor editor = prefs.edit()
+                    .putString(key + "_hashes", addEchoEntry(
+                            prefs, key + "_hashes", entry, hash,
+                            MAX_ECHO_ENTRIES, now))
+                    .putString(key + "_hash", hash)
+                    .putLong(key + "_at", now);
+            if (normalized.length() >= ECHO_LONG_MESSAGE_CHARS) {
+                editor.putString(KEY_GLOBAL_ECHO_HASHES, addEchoEntry(
+                        prefs, KEY_GLOBAL_ECHO_HASHES, entry, hash,
+                        MAX_GLOBAL_ECHO_ENTRIES, now));
+            }
+            editor.apply();
+        }
     }
 
     private static void forgetSent(
             Context context,
-            Notification notification
+            Notification notification,
+            String message
     ) {
-        if (context == null
-                || notification == null) {
+        if (context == null || notification == null) {
             return;
         }
 
-        String key =
-                sentEchoKey(
-                        notification
-                );
-
-        context.getApplicationContext()
+        String key = sentEchoKey(notification);
+        String hash = message == null ? "" : hashMessage(normalizeMessage(message));
+        SharedPreferences prefs = context.getApplicationContext()
                 .getSharedPreferences(
                         "master_responde",
                         Context.MODE_PRIVATE
-                )
-                .edit()
-                .remove(
-                        key + "_hash"
-                )
-                .remove(
-                        key + "_at"
-                )
-                .apply();
+                );
+
+        synchronized (LOCK) {
+            SharedPreferences.Editor editor = prefs.edit();
+            removeEchoEntry(prefs, editor, key + "_hashes", hash);
+            removeEchoEntry(prefs, editor, KEY_GLOBAL_ECHO_HASHES, hash);
+            if (hash.equals(prefs.getString(key + "_hash", ""))) {
+                editor.remove(key + "_hash").remove(key + "_at");
+            }
+            editor.apply();
+        }
+    }
+
+    private static void removeEchoEntry(
+            SharedPreferences prefs,
+            SharedPreferences.Editor editor,
+            String key,
+            String hash
+    ) {
+        if (hash == null || hash.isEmpty()) return;
+        List<String> entries = new ArrayList<>();
+        for (String existing : echoEntries(prefs, key)) {
+            if (!existing.startsWith(hash + ":")) {
+                entries.add(existing);
+            }
+        }
+        if (entries.isEmpty()) {
+            editor.remove(key);
+            return;
+        }
+        StringBuilder out = new StringBuilder();
+        for (String item : entries) {
+            if (out.length() > 0) out.append(';');
+            out.append(item);
+        }
+        editor.putString(key, out.toString());
     }
 
     private static String sentEchoKey(

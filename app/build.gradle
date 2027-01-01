@@ -48,7 +48,8 @@ android {
 
 }
 
-// Decodifica o novo ícone (arte Master Play Neon) guardado em base64,
+// Decodifica o novo ícone (arte Master Play Neon) e as logos das marcas
+// (MasterFlix, STV+, GerenciaApp) guardados em base64,
 // gerando os PNGs em build/generated/iconRes antes de compilar recursos.
 tasks.register("decodeLauncherIcon") {
     def iconDir = file("$projectDir/icon")
@@ -57,7 +58,8 @@ tasks.register("decodeLauncherIcon") {
     outputs.dir(outDir)
     doLast {
         outDir.mkdirs()
-        ["ic_launcher_neon", "ic_launcher_neon_fg", "master_play_hero"].each { name ->
+        ["ic_launcher_neon", "ic_launcher_neon_fg", "master_play_hero",
+         "logo_masterflix", "logo_stv", "logo_gerencia", "logo_gerencia_robot"].each { name ->
             def b64 = new File(iconDir, name + ".png.b64").text.replaceAll("\\s", "")
             new File(outDir, name + ".png").bytes = b64.decodeBase64()
         }
